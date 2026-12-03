@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}TaskBridge{% endblock %}</title>
+  <style>
+    body{font-family:system-ui,sans-serif;max-width:960px;margin:0 auto;padding:16px;color:#1f2933}
+    nav a{margin-right:16px;text-decoration:none;color:#1f5fa8;font-weight:600}
+    table{border-collapse:collapse;width:100%} th,td{border-bottom:1px solid #d9dee3;padding:6px 8px;text-align:left}
+    th{background:#eef3f9} form.filters{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+    .stat{display:inline-block;margin:8px 16px 8px 0;padding:12px 16px;background:#eef3f9;border-radius:8px}
+    .pill{padding:2px 8px;border-radius:999px;background:#e6f2e6;font-size:.85em}
+  </style>
+</head>
+<body>
+  <nav><a href="{{ url_for('main.index') }}">TaskBridge</a><a href="{{ url_for('main.tasks') }}">Tasks</a><a href="{{ url_for('main.db_check') }}">DB check</a></nav>
+  <hr>
+  {% block content %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>TaskBridge – Freelance Task Marketplace</h1>
+<p>Clients publish small tasks, freelancers send proposals, and the platform tracks assignments, submissions, payments and reviews.</p>
+<div class="stat"><b>{{ stats.users }}</b><br>users</div>
+<div class="stat"><b>{{ stats.open_tasks }}</b><br>open tasks</div>
+<div class="stat"><b>{{ stats.proposals }}</b><br>proposals</div>
+<div class="stat"><b>{{ stats.completed_jobs }}</b><br>completed jobs</div>
+<p><a href="{{ url_for('main.tasks') }}">Browse open tasks →</a></p>
+{% endblock %}

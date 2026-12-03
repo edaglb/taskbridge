@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{{ task.title }} – TaskBridge{% endblock %}
+{% block content %}
+<h1>{{ task.title }}</h1>
+<p><span class="pill">{{ task.status }}</span> {{ task.category }} · Budget {{ task.budget }} · Deadline {{ task.deadline }} · Client {{ task.client }}</p>
+<p>{{ task.description }}</p>
+<p><b>Required skills:</b> {{ skills | map(attribute='name') | join(', ') or '–' }}</p>
+<h2>Proposals ({{ proposals | length }})</h2>
+<table>
+  <tr><th>Freelancer</th><th>Price</th><th>Days</th><th>Rating</th><th>Status</th></tr>
+  {% for p in proposals %}
+  <tr><td>{{ p.freelancer }}</td><td>{{ p.price }}</td><td>{{ p.delivery_days }}</td>
+      <td>{{ p.avg_rating or '–' }} ({{ p.review_count }})</td><td>{{ p.status }}{{ ' ★' if p.is_shortlisted }}</td></tr>
+  {% else %}<tr><td colspan="5">No proposals yet.</td></tr>{% endfor %}
+</table>
+{% endblock %}

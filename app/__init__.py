@@ -1,0 +1,13 @@
+"""TaskBridge Flask application factory (raw SQL via psycopg2, Jinja templates)."""
+import os
+from flask import Flask
+
+
+def create_app():
+    app = Flask(__name__)
+    # Session-based login (Milestone 1 feedback: sessions instead of JWT) will use this key.
+    app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-only-change-me")
+
+    from . import routes
+    app.register_blueprint(routes.bp)
+    return app

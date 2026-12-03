@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Tasks – TaskBridge{% endblock %}
+{% block content %}
+<h1>Tasks</h1>
+<form class="filters" method="get">
+  <input name="q" placeholder="Search title or description" value="{{ q }}">
+  <select name="category"><option value="">All categories</option>
+    {% for c in categories %}<option value="{{ c.category_id }}" {{ 'selected' if category == c.category_id }}>{{ c.name }}</option>{% endfor %}
+  </select>
+  <select name="status">
+    {% for s in ['open','in_progress','submitted','completed','cancelled'] %}<option {{ 'selected' if status == s }}>{{ s }}</option>{% endfor %}
+  </select>
+  <input name="min_budget" type="number" step="0.01" placeholder="Min budget" value="{{ min_budget if min_budget is not none }}">
+  <input name="max_budget" type="number" step="0.01" placeholder="Max budget" value="{{ max_budget if max_budget is not none }}">
+  <button>Search</button>
+</form>
+<table>
+  <tr><th>Title</th><th>Category</th><th>Budget</th><th>Deadline</th><th>Proposals</th><th>Client</th></tr>
+  {% for t in tasks %}
+  <tr><td><a href="{{ url_for('main.task_detail', task_id=t.task_id) }}">{{ t.title }}</a></td><td>{{ t.category }}</td>
+      <td>{{ t.budget }}</td><td>{{ t.deadline }}</td><td>{{ t.proposal_count }}</td><td>{{ t.client }}</td></tr>
+  {% else %}<tr><td colspan="6">No tasks found.</td></tr>{% endfor %}
+</table>
+<p>
+  {% if page > 1 %}<a href="{{ url_for('main.tasks', q=q, category=category, status=status, min_budget=min_budget, max_budget=max_budget, page=page-1) }}">← Previous</a>{% endif %}
+  Page {{ page }}
+  {% if has_next %}<a href="{{ url_for('main.tasks', q=q, category=category, status=status, min_budget=min_budget, max_budget=max_budget, page=page+1) }}">Next →</a>{% endif %}
+</p>
+{% endblock %}

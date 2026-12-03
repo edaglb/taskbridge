@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Database connection OK</h1>
+<table>
+  <tr><th>Database</th><td>{{ row.db }}</td></tr>
+  <tr><th>Server version</th><td>{{ row.version }}</td></tr>
+  <tr><th>Server time</th><td>{{ row.server_time }}</td></tr>
+</table>
+<p>Executed with raw SQL: <code>SELECT version(), current_database(), NOW()</code></p>
+{% endblock %}
