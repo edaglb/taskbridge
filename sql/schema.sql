@@ -55,7 +55,8 @@ CREATE TABLE skills (
 -- 4. freelancer_skills (Aysun) – M:N freelancers <-> skills
 CREATE TABLE freelancer_skills (
     user_id          INTEGER     NOT NULL REFERENCES users(user_id)   ON DELETE CASCADE,
-    skill_id         INTEGER     NOT NULL REFERENCES skills(skill_id) ON DELETE CASCADE,
+    -- RESTRICT (M2 feedback): a skill that freelancers still use cannot be deleted, only deactivated (is_active)
+    skill_id         INTEGER     NOT NULL REFERENCES skills(skill_id) ON DELETE RESTRICT,
     experience_level VARCHAR(20) NOT NULL CHECK (experience_level IN ('beginner','intermediate','expert')),
     PRIMARY KEY (user_id, skill_id)
 );
