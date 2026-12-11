@@ -12,4 +12,6 @@ def create_app():
     app.register_blueprint(routes.bp)
     app.register_blueprint(auth.bp)        # register / login / logout, access control (FR-01, NFR-01)
     app.register_blueprint(profiles.bp)    # profiles, languages, skills, freelancer search (FR-02, FR-03)
+    from . import tasks
+    app.register_blueprint(tasks.bp)       # post / edit / cancel tasks, attachments, my tasks (FR-04, FR-06)
     return app
