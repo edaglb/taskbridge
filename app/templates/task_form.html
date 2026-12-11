@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit task' if mode == 'edit' else 'Post a task' }} – TaskBridge{% endblock %}
+{% block content %}
+<div class="tb-tasks">
+{% if mode == 'edit' %}
+<h1>Edit task</h1>
+<p class="tb-muted"><a href="{{ url_for('main.task_detail', task_id=task.task_id) }}">← Back to the task</a> · only open tasks can be edited</p>
+{% else %}
+<h1>Post a task</h1>
+<p class="tb-muted">Fields marked * are required. The task is published as <b>open</b> right away.</p>
+{% endif %}
+{% if errors.form %}<p class="flash error">{{ errors.form }}</p>{% endif %}
+
+<form method="post" enctype="multipart/form-data" class="tb-form" id="task-form"
+      action="{{ url_for('tasks.edit', task_id=task.task_id) if mode == 'edit' else url_for('tasks.create') }}">
+  <div class="field">
+    <label class="top" for="title">Title *</label>
+    <input type="text" id="title" name="title" value="{{ form.get('title', '') }}" required minlength="5" maxlength="150"
+           class="{{ 'invalid' if errors.title }}" aria-describedby="title-err">
+    {% if errors.title %}<p class="err" id="title-err">{{ errors.title }}</p>{% endif %}
+  </div>
+  <div class="field">
+    <label class="top" for="description">Description *</label>
+    <textarea id="description" name="description" rows="6" required minlength="20" maxlength="5000"
+              class="{{ 'invalid' if errors.description }}">{{ form.get('description', '') }}</textarea>
+    {% if errors.description %}<p class="err">{{ errors.description }}</p>{% endif %}
+  </div>
+  <div class="field">
+    <label class="top" for="category_id">Category *</label>
+    <select id="category_id" name="category_id" required class="{{ 'invalid' if errors.category_id }}">
+      <option value="">Choose a category</option>
+      {% for c in categories %}<option value="{{ c.category_id }}" {{ 'selected' if form.get('category_id') == c.category_id|string }}>{{ c.name }}</option>{% endfor %}
+    </select>
+    {% if errors.category_id %}<p class="err">{{ errors.category_id }}</p>{% endif %}
+  </div>
+  <div class="field">
+    <span class="top" style="display:block;font-weight:600;margin-bottom:4px">Required skills * <small class="tb-muted">(1–10)</small></span>
+    <div class="tb-skills {{ 'invalid' if errors.skill_ids }}" id="skills">
+      {% for s in skills %}<label><input type="checkbox" name="skill_ids" value="{{ s.skill_id }}" {{ 'checked' if s.skill_id in selected }}>
+        {{ s.name }}{% if s.category %} <small>{{ s.category }}</small>{% endif %}</label>{% endfor %}
+    </div>
+    <p class="err" id="skills-err" {% if not errors.skill_ids %}hidden{% endif %}>{{ errors.skill_ids or 'Choose 1–10 skills.' }}</p>
+  </div>
+  <div class="field row2">
+    <div>
+      <label class="top" for="budget">Budget *</label>
+      <input type="number" id="budget" name="budget" value="{{ form.get('budget', '') }}" required min="1" max="1000000" step="0.01"
+             class="{{ 'invalid' if errors.budget }}">
+      {% if errors.budget %}<p class="err">{{ errors.budget }}</p>{% endif %}
+    </div>
+    <div>
+      <label class="top" for="deadline">Deadline *</label>
+      <input type="date" id="deadline" name="deadline" value="{{ form.get('deadline', '') }}" required
+             {% if mode != 'edit' %}min="{{ today }}"{% endif %} class="{{ 'invalid' if errors.deadline }}">
+      {% if errors.deadline %}<p class="err">{{ errors.deadline }}</p>{% endif %}
+    </div>
+  </div>
+
+  {% if mode == 'edit' %}
+  <div class="field">
+    <span style="display:block;font-weight:600">Current attachments</span>
+    {% if attachments %}
+    <ul class="tb-files">
+      {% for a in attachments %}<li><a href="{{ url_for('tasks.download_attachment', task_id=task.task_id, attachment_id=a.attachment_id) }}">{{ a.file_name }}</a>
+        <span class="tb-muted">({{ '%.1f' % (a.file_size_bytes / 1024) }} KB)</span>
+        <button type="submit" class="link" form="del-{{ a.attachment_id }}">delete</button></li>{% endfor %}
+    </ul>
+    {% else %}<p class="tb-muted">No attachments.</p>{% endif %}
+  </div>
+  {% endif %}
+  <div class="field">
+    <label class="top" for="attachments">{{ 'Add attachments' if mode == 'edit' else 'Attachments' }} <small class="tb-muted">(optional)</small></label>
+    <input type="file" id="attachments" name="attachments" multiple accept="{% for t in allowed %}.{{ t }}{{ ',' if not loop.last }}{% endfor %}"
+           class="{{ 'invalid' if errors.attachments }}">
+    <p class="tb-muted">{{ allowed | join(', ') }} · at most 10 MB each · at most {{ max_files }} files per task.</p>
+    <p class="err" id="files-err" {% if not errors.attachments %}hidden{% endif %}>{{ errors.attachments }}</p>
+  </div>
+  <p class="tb-actions">
+    <button type="submit">{{ 'Save changes' if mode == 'edit' else 'Post task' }}</button>
+    <a href="{{ url_for('main.task_detail', task_id=task.task_id) if mode == 'edit' else url_for('tasks.my_tasks') }}">Cancel</a>
+  </p>
+</form>
+{% if mode == 'edit' %}{% for a in attachments %}
+<form id="del-{{ a.attachment_id }}" method="post" hidden
+      action="{{ url_for('tasks.delete_attachment', task_id=task.task_id, attachment_id=a.attachment_id) }}"
+      onsubmit="return confirm('Delete the attachment {{ a.file_name|tojson|forceescape }}? The file is removed permanently.');"></form>
+{% endfor %}{% endif %}
+</div>
+<script>
+/* Browser-side checks (the server checks everything again). */
+(function () {
+  var form = document.getElementById('task-form'), allowed = {{ allowed | list | tojson }}, maxFiles = {{ max_files }},
+      existing = {{ attachments | length }};
+  form.addEventListener('submit', function (ev) {
+    var ok = true, n = form.querySelectorAll('input[name=skill_ids]:checked').length, skillErr = document.getElementById('skills-err');
+    skillErr.hidden = n >= 1 && n <= 10; if (!skillErr.hidden) { skillErr.textContent = 'Choose 1–10 skills.'; ok = false; }
+    var files = document.getElementById('attachments').files, fileErr = document.getElementById('files-err'), msg = '';
+    if (files.length + existing > maxFiles) msg = 'A task can have at most ' + maxFiles + ' attachments.';
+    for (var i = 0; i < files.length && !msg; i++) {
+      var ext = files[i].name.split('.').pop().toLowerCase();
+      if (files[i].name.indexOf('.') < 0 || allowed.indexOf(ext) < 0) msg = '“' + files[i].name + '”: only ' + allowed.join(', ') + ' files are allowed.';
+      else if (files[i].size < 1 || files[i].size > 10 * 1024 * 1024) msg = '“' + files[i].name + '”: a file must be between 1 byte and 10 MB.';
+    }
+    fileErr.hidden = !msg; if (msg) { fileErr.textContent = msg; ok = false; }
+    if (!form.checkValidity()) { form.reportValidity(); ok = false; }
+    if (!ok) ev.preventDefault();
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,68 @@
+/* Task pages (Salih Hafızoğlu – FR-04, FR-05, FR-06, NFR-04: usable from 360 px to 1920 px).
+   Every rule is scoped to .tb-tasks, so the pages of the other members are not affected. */
+.tb-tasks { overflow-wrap: anywhere; clear: both; }   /* clear: the user box in the nav floats right */
+.tb-tasks *, .tb-tasks *::before, .tb-tasks *::after { box-sizing: border-box; }
+.tb-tasks h1 { margin: 8px 0 4px; font-size: 1.6rem; }
+.tb-tasks .tb-muted { color: #5b6773; font-size: .9em; }
+.tb-tasks .tb-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
+.tb-tasks .tb-actions form { margin: 0; }
+.tb-tasks .tb-btn, .tb-tasks button { display: inline-block; padding: 7px 14px; border: 1px solid #1f5fa8; border-radius: 6px;
+  background: #1f5fa8; color: #fff; font: inherit; text-decoration: none; cursor: pointer; }
+.tb-tasks .tb-btn.secondary, .tb-tasks button.secondary { background: #fff; color: #1f5fa8; }
+.tb-tasks .tb-btn.danger, .tb-tasks button.danger { background: #a61b1b; border-color: #a61b1b; }
+.tb-tasks button.link { background: none; border: 0; color: #a61b1b; padding: 0; text-decoration: underline; }
+
+/* status pills */
+.tb-tasks .st { padding: 2px 8px; border-radius: 999px; font-size: .85em; white-space: nowrap; background: #eef3f9; }
+.tb-tasks .st-open { background: #e6f2e6; } .tb-tasks .st-in_progress { background: #fff4d6; }
+.tb-tasks .st-submitted { background: #e8e6fb; } .tb-tasks .st-completed { background: #dcefff; }
+.tb-tasks .st-cancelled { background: #f1f1f1; color: #666; }
+
+/* filter bar (FR-05) */
+.tb-tasks form.tb-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px;
+  margin: 12px 0; padding: 12px; background: #f6f8fb; border-radius: 8px; }
+.tb-tasks form.tb-filters label { display: flex; flex-direction: column; font-size: .85em; color: #3e4c59; gap: 3px; }
+.tb-tasks form.tb-filters input, .tb-tasks form.tb-filters select { width: 100%; padding: 6px; font: inherit; min-width: 0; }
+.tb-tasks form.tb-filters .tb-filter-buttons { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; }
+
+/* tables */
+.tb-tasks table { width: 100%; border-collapse: collapse; }
+.tb-tasks td.num, .tb-tasks th.num { text-align: right; white-space: nowrap; }
+.tb-tasks td.date { white-space: nowrap; overflow-wrap: normal; }
+.tb-tasks .tb-pager { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 14px 0; }
+
+/* status summary cards (Q-04 a) */
+.tb-tasks .tb-summary { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 12px 0; }
+.tb-tasks .tb-summary a { display: block; padding: 10px 12px; border-radius: 8px; background: #eef3f9; color: inherit;
+  text-decoration: none; border: 2px solid transparent; }
+.tb-tasks .tb-summary a.active { border-color: #1f5fa8; }
+.tb-tasks .tb-summary b { display: block; font-size: 1.4em; }
+.tb-tasks .tb-notice { padding: 10px 12px; border-radius: 8px; background: #fff7e0; margin: 12px 0; }
+
+/* task form (FR-04) */
+.tb-tasks form.tb-form { max-width: 640px; }
+.tb-tasks form.tb-form .field { margin-top: 14px; }
+.tb-tasks form.tb-form label.top { display: block; font-weight: 600; margin-bottom: 4px; }
+.tb-tasks form.tb-form input[type=text], .tb-tasks form.tb-form input[type=number], .tb-tasks form.tb-form input[type=date],
+.tb-tasks form.tb-form select, .tb-tasks form.tb-form textarea { display: block; width: 100%; padding: 7px; font: inherit; }
+.tb-tasks form.tb-form .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tb-tasks form.tb-form .invalid { border: 1px solid #a61b1b; background: #fffafa; }
+.tb-tasks .tb-skills { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 4px 12px;
+  max-height: 260px; overflow-y: auto; padding: 8px; border: 1px solid #d9dee3; border-radius: 6px; }
+.tb-tasks .tb-skills label { display: flex; gap: 6px; align-items: baseline; font-weight: normal; }
+.tb-tasks .tb-skills small { color: #5b6773; }
+.tb-tasks ul.tb-files { padding-left: 18px; }
+.tb-tasks ul.tb-files li { margin: 4px 0; }
+
+/* Phones and narrow windows: filters stacked, every table row becomes a card, nothing wider than the screen. */
+@media (max-width: 640px) {
+  .tb-tasks form.tb-filters { grid-template-columns: 1fr; }
+  .tb-tasks form.tb-form .row2 { grid-template-columns: 1fr; }
+  .tb-tasks table.tb-cards, .tb-tasks table.tb-cards tbody, .tb-tasks table.tb-cards tr, .tb-tasks table.tb-cards td { display: block; width: 100%; }
+  .tb-tasks table.tb-cards tr.head { display: none; }
+  .tb-tasks table.tb-cards tr { border: 1px solid #d9dee3; border-radius: 8px; margin-bottom: 10px; padding: 6px 4px; }
+  .tb-tasks table.tb-cards td { border: 0; padding: 3px 8px; text-align: left; white-space: normal; }
+  .tb-tasks table.tb-cards td[data-label]::before { content: attr(data-label) ": "; font-weight: 600; color: #3e4c59; }
+  .tb-tasks table:not(.tb-cards) { font-size: .85em; }
+  .tb-tasks table:not(.tb-cards) th, .tb-tasks table:not(.tb-cards) td { padding: 4px; }
+}
