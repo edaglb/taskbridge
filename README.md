@@ -35,12 +35,15 @@ Windows PowerShell: use `$env:PGPASSWORD="..."` instead of `export`.
 
 Useful pages: `/db-check` (connection test), `/tasks` (search with filters and pagination), `/tasks/<id>` (task with proposals),
 `/register`, `/login` (seed users: `user<N>@taskbridge.example` / `Password123!`), `/profile` (own profile, languages, skills),
-`/freelancers` (Q-01 search), `/freelancers/top` (Q-02), `/freelancers/<id>` (public profile).
+`/freelancers` (Q-01 search), `/freelancers/top` (Q-02), `/freelancers/<id>` (public profile),
+`/payments` (payment history with audit log; admins can refund held payments), `/assignments/<id>/submissions`
+(submit versions with files, request revision, approve = complete + release payment), `/payments/summary` (Q-08,
+freelancer / admin), `/reports/revisions` (Q-07, admin).
 
 ## Project layout
 
 ```
-app/            Flask application (routes.py, auth.py = login/roles, profiles.py = profiles & freelancer search, db.py, templates/)
+app/            Flask application (routes.py, auth.py = login/roles, profiles.py = profiles & freelancer search, submissions.py = submissions & payments, db.py, templates/)
 sql/schema.sql  Relational schema from Milestone 2 (PostgreSQL)
 sql/queries/    Complex SQL queries planned in Milestone 2 (one file per member)
 crud/           Raw-SQL CRUD functions per member (each member works on own tables)

@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Submissions – {{ info.task }} – TaskBridge{% endblock %}
+{% block content %}
+<h1>Submissions</h1>
+<table>
+  <tr><th>Task</th><td><a href="{{ url_for('main.task_detail', task_id=info.task_id) }}">{{ info.task }}</a> <span class="pill">{{ info.task_status }}</span></td></tr>
+  <tr><th>Client</th><td>{{ info.client_name }}{% if info.my_role == 'client' %} (you){% endif %}</td></tr>
+  <tr><th>Freelancer</th><td>{{ info.freelancer_name }}{% if info.my_role == 'freelancer' %} (you){% endif %}</td></tr>
+  <tr><th>Assignment</th><td>#{{ info.assignment_id }} <span class="pill">{{ info.status }}</span>
+      started {{ info.started_at.strftime('%Y-%m-%d') }}{% if info.completed_at %}, completed {{ info.completed_at.strftime('%Y-%m-%d') }}{% endif %}</td></tr>
+  <tr><th>Payment</th><td>{% if info.payment_id %}{{ info.amount }} <span class="pill">{{ info.payment_status }}</span>
+      – <a href="{{ url_for('submissions.payments') }}">payment history</a>{% else %}–{% endif %}</td></tr>
+</table>
+
+<h2>Versions</h2>
+{% for v in versions|reverse %}
+<div style="border:1px solid #d9dee3;border-radius:8px;padding:10px 14px;margin:10px 0">
+  <strong>Version {{ v.version_no }}</strong> <span class="pill">{{ v.status }}</span>
+  <small>submitted {{ v.submitted_at.strftime('%Y-%m-%d %H:%M') }}{% if v.reviewed_at %}, reviewed {{ v.reviewed_at.strftime('%Y-%m-%d %H:%M') }}{% endif %}</small>
+  {% if v.notes %}<p>{{ v.notes }}</p>{% endif %}
+  {% if v.client_feedback %}<p><em>Client feedback:</em> {{ v.client_feedback }}</p>{% endif %}
+  <ul>
+    {% for f in v.files %}
+    <li><a href="{{ url_for('submissions.download_file', file_id=f.file_id) }}">{{ f.file_name }}</a>
+        ({{ f.file_type }}, {% if f.file_size_bytes < 1024 %}{{ f.file_size_bytes }} bytes{% else %}{{ (f.file_size_bytes / 1024)|round(1) }} KB{% endif %})
+        {% if info.my_role == 'freelancer' and v.status == 'pending_review' %}
+        <form method="post" action="{{ url_for('submissions.delete_file', file_id=f.file_id) }}" style="display:inline"
+              onsubmit="return confirm('Remove this file?')"><button>Remove</button></form>
+        {% endif %}</li>
+    {% else %}<li>No files.</li>{% endfor %}
+  </ul>
+  {% if info.my_role == 'client' and v.status == 'pending_review' and info.status == 'active' %}
+  <form method="post" action="{{ url_for('submissions.approve', submission_id=v.submission_id) }}" style="display:inline"
+        onsubmit="return confirm('Approve this version? The task is completed and the payment is released.')">
+    <button>Approve and release payment</button></form>
+  <form method="post" action="{{ url_for('submissions.request_revision', submission_id=v.submission_id) }}" class="stack">
+    <label>Revision feedback (required) <textarea name="feedback" rows="3" minlength="5" maxlength="2000" required></textarea></label>
+    <button>Request revision</button></form>
+  {% endif %}
+</div>
+{% else %}<p>No version has been submitted yet.</p>{% endfor %}
+
+{% if can_submit %}
+<h2>Submit {% if versions %}a new version{% else %}your work{% endif %}</h2>
+<form method="post" action="{{ url_for('submissions.submit', assignment_id=info.assignment_id) }}" enctype="multipart/form-data" class="stack">
+  <label>Notes for the client <textarea name="notes" rows="3" maxlength="5000"></textarea></label>
+  <label>Files (1–{{ max_files }}; {{ allowed|join(', ') }}; max 10 MB each)
+    <input type="file" name="files" multiple required accept="{% for a in allowed %}.{{ a }}{% if not loop.last %},{% endif %}{% endfor %}"></label>
+  <button>Submit for review</button>
+</form>
+{% elif info.my_role == 'freelancer' and pending %}
+<p>Version {{ pending.version_no }} is waiting for the client's review.</p>
+{% endif %}
+{% endblock %}

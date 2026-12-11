@@ -1,5 +1,7 @@
 -- Eray Akdemir – complex queries planned in Milestone 2 (Section 9). Named parameters are passed by psycopg2; a NULL filter means "no filter"
+-- crud/eray_crud.py loads each block by its "-- name:" line (same convention as aysun_q01_q02.sql).
 
+-- name: q07_revision_analysis
 -- Q-07  Revision analysis (FR-10, FR-11)
 -- Assignments that needed more than two revision rounds, with the number of revisions, the number of delivered
 -- versions and the average number of days between two consecutive submissions, grouped by category.
@@ -23,6 +25,7 @@ GROUP BY c.name, t.title, sub.assignment_id
 HAVING COUNT(*) FILTER (WHERE sub.status = 'revision_requested') > 2
 ORDER BY c.name, revision_count DESC;
 
+-- name: q08_monthly_payment_summary
 -- Q-08  Monthly earnings and payment summary (FR-12)
 -- For a freelancer (or all freelancers for admins: freelancer_id = NULL): released, held and refunded amounts per
 -- month. The month is taken from the payment_logs entry of the status change (NFR-07 audit log).

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Revision report – TaskBridge{% endblock %}
+{% block content %}
+<h1>Revision analysis (Q-07)</h1>
+<p>Assignments that needed more than two revision rounds, with the number of delivered versions and the average
+   number of days between two consecutive submissions, grouped by category.</p>
+<table>
+  <tr><th>Category</th><th>Task</th><th>Assignment</th><th>Revisions</th><th>Versions</th><th>Avg. days between</th></tr>
+  {% for r in rows %}
+  <tr><td>{{ r.category }}</td><td>{{ r.task_title }}</td><td>#{{ r.assignment_id }}</td>
+      <td>{{ r.revision_count }}</td><td>{{ r.total_versions }}</td><td>{{ r.avg_days_between }}</td></tr>
+  {% else %}<tr><td colspan="6">No assignment has more than two revision rounds yet.</td></tr>{% endfor %}
+</table>
+<p><a href="{{ url_for('submissions.payments') }}">Back to payments</a></p>
+{% endblock %}

@@ -7,11 +7,14 @@ Every function takes an open psycopg2 connection and uses parameterised SQL only
 The caller decides when to commit, so multi-statement operations are real transactions (NFR-05, NFR-07).
 The 'held' payment and its first log row are created by accept_proposal in crud/edagul_crud.py.
 
+Q-07 and Q-08 are loaded from sql/queries/eray_q07_q08.sql and used by the Flask pages in app/submissions.py.
+
 Run the demo (rolls everything back, so the data stays untouched):
     python -m crud.eray_crud            # dry run
     python -m crud.eray_crud --commit   # keep the changes
 """
 import sys
+from pathlib import Path
 
 import psycopg2
 import psycopg2.extras
@@ -20,10 +23,29 @@ from app.db import get_conn
 
 ALLOWED_FILE_TYPES = ("pdf", "docx", "txt", "zip", "png", "jpg")
 MAX_FILE_BYTES = 10 * 1024 * 1024                        # 10 MB (NFR-08), same limit as the CHECK constraint
+QUERY_FILE = Path(__file__).resolve().parent.parent / "sql" / "queries" / "eray_q07_q08.sql"
 
 
 def _cur(conn):
     return conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+
+
+def _load_queries():
+    """Read the named queries (-- name: xxx) from sql/queries/eray_q07_q08.sql."""
+    queries, name, lines = {}, None, []
+    for line in QUERY_FILE.read_text(encoding="utf-8").splitlines():
+        if line.startswith("-- name:"):
+            if name:
+                queries[name] = "\n".join(lines).strip().rstrip(";")
+            name, lines = line.split(":", 1)[1].strip(), []
+        elif name and not line.lstrip().startswith("--"):
+            lines.append(line)
+    if name:
+        queries[name] = "\n".join(lines).strip().rstrip(";")
+    return queries
+
+
+QUERIES = _load_queries()
 
 
 def _file_type(file_name):
@@ -178,9 +200,9 @@ def refund_payment(conn, actor_id, assignment_id, note):                        
         return row["payment_id"]
 
 
-def get_payment_history(conn, user_id, limit=None):                                                       # R
+def get_payment_history(conn, user_id, limit=None, offset=0):                                             # R
     """FR-12: payments with their audit logs. A client or freelancer sees only the payments of their own
-    assignments; an active admin sees all of them (NFR-02). limit=None means no limit."""
+    assignments; an active admin sees all of them (NFR-02). limit=None means no limit; offset is for paging."""
     with _cur(conn) as cur:
         cur.execute(
             """SELECT p.payment_id, p.assignment_id, t.title AS task, p.amount, p.status, p.created_at, p.updated_at,
@@ -193,7 +215,7 @@ def get_payment_history(conn, user_id, limit=None):                             
                WHERE t.client_id = %(u)s OR pr.freelancer_id = %(u)s
                   OR EXISTS (SELECT 1 FROM users WHERE user_id = %(u)s AND role = 'admin' AND account_status = 'active')
                ORDER BY p.updated_at DESC, p.payment_id DESC
-               LIMIT %(limit)s""", {"u": user_id, "limit": limit})
+               LIMIT %(limit)s OFFSET %(offset)s""", {"u": user_id, "limit": limit, "offset": offset})
         payments = cur.fetchall()
         if not payments:
             return []
@@ -208,6 +230,56 @@ def get_payment_history(conn, user_id, limit=None):                             
         p["logs"] = [log for log in logs if log["payment_id"] == p["payment_id"]]
     return payments
     # No DELETE for payments or payment_logs: financial history is kept (ON DELETE RESTRICT, NFR-07).
+
+
+# ───────────────────────────── read helpers for the Flask pages (M3) ─────────────────────────────
+def get_assignment_summary(conn, assignment_id, user_id):                                                 # R
+    """Header of the submissions page: task, both parties, assignment and payment status and the viewer's role.
+    Returns None if the user is not the client or the freelancer of the assignment."""
+    with _cur(conn) as cur:
+        cur.execute(
+            """SELECT a.assignment_id, a.status, a.started_at, a.completed_at, a.task_id, t.title AS task,
+                      t.status AS task_status, t.client_id, pr.freelancer_id, pr.price,
+                      pc.display_name AS client_name, pf.display_name AS freelancer_name,
+                      p.payment_id, p.amount, p.status AS payment_status,
+                      CASE WHEN t.client_id = %(u)s THEN 'client' ELSE 'freelancer' END AS my_role
+               FROM assignments a
+               JOIN tasks t       ON t.task_id       = a.task_id
+               JOIN proposals pr  ON pr.proposal_id  = a.proposal_id
+               JOIN profiles pc   ON pc.user_id      = t.client_id
+               JOIN profiles pf   ON pf.user_id      = pr.freelancer_id
+               LEFT JOIN payments p ON p.assignment_id = a.assignment_id
+               WHERE a.assignment_id = %(a)s AND %(u)s IN (t.client_id, pr.freelancer_id)""",
+            {"a": assignment_id, "u": user_id})
+        return cur.fetchone()
+
+
+def get_submission_file(conn, file_id, user_id):                                                          # R
+    """One deliverable file with its assignment, only for the client or the freelancer (for downloads)."""
+    with _cur(conn) as cur:
+        cur.execute(
+            """SELECT f.file_id, f.file_name, f.file_path, f.file_type, s.assignment_id
+               FROM submission_files f
+               JOIN submissions s ON s.submission_id = f.submission_id
+               JOIN assignments a ON a.assignment_id = s.assignment_id
+               JOIN tasks t       ON t.task_id       = a.task_id
+               JOIN proposals pr  ON pr.proposal_id  = a.proposal_id
+               WHERE f.file_id = %s AND %s IN (t.client_id, pr.freelancer_id)""", (file_id, user_id))
+        return cur.fetchone()
+
+
+def revision_analysis(conn):                                                                              # Q-07
+    """Q-07: assignments with more than two revision rounds, grouped by category."""
+    with _cur(conn) as cur:
+        cur.execute(QUERIES["q07_revision_analysis"])
+        return cur.fetchall()
+
+
+def monthly_payment_summary(conn, freelancer_id=None):                                                    # Q-08
+    """Q-08: released / held / refunded amounts per month for one freelancer (None = all freelancers, admin view)."""
+    with _cur(conn) as cur:
+        cur.execute(QUERIES["q08_monthly_payment_summary"], {"freelancer_id": freelancer_id})
+        return cur.fetchall()
 
 
 # ───────────────────────────── demo ─────────────────────────────
@@ -372,6 +444,18 @@ def demo(commit=False):
         _expect_error(conn, f"e) payment log for a payment that does not exist (payment_id {missing_payment})",
                       "INSERT INTO payment_logs (payment_id, old_status, new_status, changed_by) VALUES (%s, NULL, 'held', %s)",
                       (missing_payment, client))
+
+        print("\n== 8. complex queries loaded from sql/queries/eray_q07_q08.sql ==")
+        rows = revision_analysis(conn)
+        print(f"  Q-07 revision analysis: {len(rows)} assignment(s) with more than two revision rounds")
+        for r in rows[:5]:
+            print(f"    {r['category']} | {r['task_title'][:40]!r} | assignment {r['assignment_id']} | "
+                  f"revisions {r['revision_count']} | versions {r['total_versions']} | avg days {r['avg_days_between']}")
+        for label, fid in ((f"freelancer {freelancer}", freelancer), ("all freelancers (admin)", None)):
+            print(f"  Q-08 monthly summary, {label}:")
+            for r in monthly_payment_summary(conn, fid):
+                print(f"    {r['pay_month']:%Y-%m}  released {r['released']:>10}  held {r['held']:>10}  "
+                      f"refunded {r['refunded']:>9}")
 
         if commit:
             conn.commit(); print("\nCOMMITTED")
