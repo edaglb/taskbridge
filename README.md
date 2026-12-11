@@ -52,3 +52,21 @@ seed.py         Faker-based, constraint-consistent sample data
 - No ORM; every statement is parameterised raw SQL (NFR-10).
 - Passwords are stored only as salted bcrypt hashes (NFR-01); the login uses Flask sessions.
 - Each member commits their own work with their own GitHub account.
+
+## Task pages (Salih Hafızoğlu – FR-04, FR-05, FR-06)
+
+Routes: `app/tasks.py` (blueprint `tasks`) and `/tasks`, `/tasks/<id>` in `app/routes.py`; data access: `crud/salih_crud.py`;
+queries: `sql/queries/salih_q03_q04.sql`; styles: `app/static/tasks.css` (all rules under `.tb-tasks`).
+
+| Page | Who | Database work |
+|---|---|---|
+| `/tasks` | everyone | Q-03: filters keyword, category, skill, budget range, deadline range, status; sort by date / budget / deadline (whitelist); 20 per page with total count; removed tasks hidden |
+| `/tasks/<id>` | everyone | task, skills, attachments (download links); the owner of an open task sees **Edit** and **Cancel/Delete** |
+| `/tasks/new` | client | `create_task_full`: task + task_skills + task_attachments in one transaction |
+| `/tasks/<id>/edit` | owner, open task | `update_task` + `replace_task_skills` + new attachments in one transaction; attachments can be deleted |
+| `/tasks/<id>/delete` (POST) | owner, open task | `delete_task`: no proposals → DELETE (files removed too); otherwise status `cancelled`, pending proposals `rejected` |
+| `/my-tasks` | client | Q-04 (a) tasks and budget per status, (b) open tasks without proposals for more than 7 days, task list with status filter |
+
+Uploads are stored in `uploads/tasks/` (git-ignored) under a random name; only pdf, docx, txt, zip, png, jpg up to 10 MB
+(at most 5 per task), checked on the server. Seed rows have attachment metadata only, so their download links return 404.
+`python -m crud.salih_crud --m3` runs a rolled-back demo of the Milestone 3 functions.

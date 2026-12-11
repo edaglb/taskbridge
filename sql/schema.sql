@@ -241,3 +241,9 @@ CREATE INDEX ix_proposals_freelancer  ON proposals (freelancer_id);
 CREATE INDEX ix_reviews_reviewee      ON reviews (reviewee_id);
 CREATE INDEX ix_notifications_user    ON notifications (user_id, is_read);
 CREATE INDEX ix_messages_assignment   ON messages (assignment_id, sent_at);
+
+-- Salih Hafızoğlu – indexes for task search filters and joins (FR-05, NFR-03)
+CREATE INDEX ix_tasks_deadline              ON tasks (deadline);
+CREATE INDEX ix_tasks_budget                ON tasks (budget);
+CREATE INDEX ix_task_skills_skill           ON task_skills (skill_id);
+CREATE INDEX ix_task_attachments_task       ON task_attachments (task_id);
