@@ -12,7 +12,11 @@
     <td><span class="pill st st-{{ r.assignment_status }}">{{ r.assignment_status }}</span></td>
     <td>{{ (r.latest_submission_status or '–') | replace('_', ' ') }}</td><td style="white-space:nowrap">{{ r.payment_status or '–' }}</td>
     <td style="white-space:nowrap">{{ r.started_at.strftime('%Y-%m-%d') }}</td>
-    <td><a href="{{ url_for('proposals.open_dispute', assignment_id=r.assignment_id) }}">Report&nbsp;problem</a></td>
+    <td>
+      <a href="{{ url_for('messages.thread', assignment_id=r.assignment_id) }}">Messages</a>
+      |
+      <a href="{{ url_for('proposals.open_dispute', assignment_id=r.assignment_id) }}">Report&nbsp;problem</a>
+    </td>
   </tr>
   {% else %}<tr><td colspan="9">No assignments yet.</td></tr>{% endfor %}
 </table>

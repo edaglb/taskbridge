@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Messages · TaskBridge{% endblock %}
+
+{% block content %}
+<h1>Messages for assignment #{{ assignment_id }}</h1>
+
+<ul>
+  {% for message in messages %}
+    <li>
+      <strong>{{ "You" if message.sender_id == g.user.user_id else "Other party" }}</strong>
+      <time>{{ message.sent_at.strftime("%d %b %Y, %H:%M") }}</time>
+      <p>{{ message.body }}</p>
+    </li>
+  {% else %}
+    <li>No messages yet.</li>
+  {% endfor %}
+</ul>
+
+<form method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <label for="body">Message</label><br>
+  <textarea id="body" name="body" rows="3" required></textarea><br>
+  <button type="submit">Send</button>
+</form>
+{% if assignment_completed %}
+  <h2>Review</h2>
+  {% if review_submitted %}
+    <p>You already reviewed this assignment.</p>
+  {% else %}
+    <form method="post"
+          action="{{ url_for('messages.submit_review', assignment_id=assignment_id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+      <label for="rating">Rating (1–5)</label>
+      <input id="rating" name="rating" type="number" min="1" max="5" required>
+      <br>
+
+      <label for="comment">Comment (optional)</label><br>
+      <textarea id="comment" name="comment" rows="3"></textarea><br>
+
+      <button type="submit">Submit review</button>
+    </form>
+  {% endif %}
+{% endif %}
+{% endblock %}

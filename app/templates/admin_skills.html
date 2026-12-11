@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Skills · TaskBridge{% endblock %}
+
+{% block content %}
+<div class="tb-tasks">
+  <h1>Skill Catalog</h1>
+
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="name">Skill name</label>
+    <input id="name" name="name" maxlength="80" required>
+
+    <label for="category_id">Category</label>
+    <select id="category_id" name="category_id">
+      <option value="">No category</option>
+      {% for category in categories %}
+        <option value="{{ category.category_id }}">{{ category.name }}</option>
+      {% endfor %}
+    </select>
+
+    <button type="submit">Add skill</button>
+  </form>
+
+  <table>
+    <thead>
+      <tr><th>Skill</th><th>Category</th><th>Status</th></tr>
+    </thead>
+    <tbody>
+      {% for skill in skills %}
+      <tr>
+        <td>{{ skill.name }}</td>
+        <td>{{ skill.category or '—' }}</td>
+        <td>{{ 'Active' if skill.is_active else 'Inactive' }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="3">No skills found.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
