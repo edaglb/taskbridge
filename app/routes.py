@@ -1,7 +1,12 @@
 """Main routes. Every database access is a raw SQL statement (no ORM)."""
+from datetime import date
+
 from flask import Blueprint, abort, render_template, request
 
-from .db import query_all, query_one
+from crud import salih_crud as sc
+from crud.yasar_crud import list_skills
+
+from .db import get_conn, query_all, query_one
 
 bp = Blueprint("main", __name__)
 PER_PAGE = 20
@@ -27,65 +32,76 @@ def db_check():
     return render_template("db_check.html", row=row)
 
 
+def _date_arg(name):
+    """A YYYY-MM-DD query parameter, or None if it is missing or invalid."""
+    try:
+        return date.fromisoformat(request.args.get(name, "").strip())
+    except ValueError:
+        return None
+
+
 @bp.route("/tasks")
 def tasks():
-    """FR-05: browse/search tasks by keyword, category, budget range and status, with pagination."""
-    q = request.args.get("q", "").strip()
+    """FR-05 (Salih Hafızoğlu): browse/search tasks by keyword, category, skill, budget range, deadline and status,
+    with sorting and pagination (20 per page). The search itself is Q-03 in crud/salih_crud.py (NFR-09)."""
+    q = request.args.get("q", "").strip()[:100]
     category = request.args.get("category", type=int)
+    skill = request.args.get("skill", type=int)
     status = request.args.get("status", "open")
+    if status not in sc.TASK_STATUSES and status != "all":
+        status = "open"
     min_budget = request.args.get("min_budget", type=float)
     max_budget = request.args.get("max_budget", type=float)
+    min_budget = min_budget if min_budget is not None and 0 <= min_budget < 1e9 else None
+    max_budget = max_budget if max_budget is not None and 0 <= max_budget < 1e9 else None
+    deadline_from, deadline_to = _date_arg("deadline_from"), _date_arg("deadline_to")
+    sort = request.args.get("sort", sc.DEFAULT_SORT)
+    if sort not in sc.SORTS:
+        sort = sc.DEFAULT_SORT
     page = max(request.args.get("page", 1, type=int), 1)
 
-    where, params = ["NOT t.is_removed", "t.status = %s"], [status]
-    if q:
-        where.append("(t.title ILIKE %s OR t.description ILIKE %s)")
-        params += [f"%{q}%", f"%{q}%"]
-    if category:
-        where.append("t.category_id = %s")
-        params.append(category)
-    if min_budget is not None:
-        where.append("t.budget >= %s")
-        params.append(min_budget)
-    if max_budget is not None:
-        where.append("t.budget <= %s")
-        params.append(max_budget)
+    warnings = []
+    if min_budget is not None and max_budget is not None and min_budget > max_budget:
+        warnings.append("Minimum budget was larger than maximum budget, so the two values were swapped.")
+        min_budget, max_budget = max_budget, min_budget
+    if deadline_from and deadline_to and deadline_from > deadline_to:
+        warnings.append("The deadline range was reversed, so the two dates were swapped.")
+        deadline_from, deadline_to = deadline_to, deadline_from
 
-    sql = f"""
-        SELECT t.task_id, t.title, t.budget, t.deadline, t.status, c.name AS category,
-               p.display_name AS client, COUNT(pr.proposal_id) AS proposal_count
-        FROM tasks t
-        JOIN categories c ON c.category_id = t.category_id
-        JOIN profiles   p ON p.user_id     = t.client_id
-        LEFT JOIN proposals pr ON pr.task_id = t.task_id
-        WHERE {' AND '.join(where)}
-        GROUP BY t.task_id, c.name, p.display_name
-        ORDER BY t.created_at DESC
-        LIMIT %s OFFSET %s
-    """
-    rows = query_all(sql, params + [PER_PAGE + 1, (page - 1) * PER_PAGE])
-    categories = query_all("SELECT category_id, name FROM categories WHERE is_active ORDER BY name")
-    return render_template("tasks.html", tasks=rows[:PER_PAGE], has_next=len(rows) > PER_PAGE, page=page,
-                           categories=categories, q=q, category=category, status=status,
-                           min_budget=min_budget, max_budget=max_budget)
+    conn = get_conn()
+    try:
+        rows, total = sc.search_tasks(conn, q=q or None, category_id=category, skill_id=skill,
+                                      min_budget=min_budget, max_budget=max_budget, deadline_from=deadline_from,
+                                      deadline_before=deadline_to, status=None if status == "all" else status,
+                                      sort=sort, page=page, per_page=PER_PAGE)
+        categories = sc.list_active_categories(conn)
+        skills = list_skills(conn)
+    finally:
+        conn.close()
+    pages = max((total + PER_PAGE - 1) // PER_PAGE, 1)
+    filters = {"q": q or None, "category": category, "skill": skill, "status": status, "min_budget": min_budget,
+               "max_budget": max_budget, "deadline_from": deadline_from, "deadline_to": deadline_to,
+               "sort": sort if sort != sc.DEFAULT_SORT else None}
+    return render_template("tasks.html", tasks=rows, has_next=page < pages, page=page, pages=pages, total=total,
+                           categories=categories, skills=skills, sorts=sc.SORTS, statuses=sc.TASK_STATUSES,
+                           filters=filters, warnings=warnings, q=q, category=category, skill=skill, status=status,
+                           min_budget=min_budget, max_budget=max_budget, deadline_from=deadline_from,
+                           deadline_to=deadline_to, sort=sort)
 
 
 @bp.route("/tasks/<int:task_id>")
 def task_detail(task_id):
-    """Task details with required skills and received proposals (FR-04, FR-07, FR-08 views)."""
-    task = query_one(
-        """
-        SELECT t.*, c.name AS category, p.display_name AS client
-        FROM tasks t
-        JOIN categories c ON c.category_id = t.category_id
-        JOIN profiles   p ON p.user_id     = t.client_id
-        WHERE t.task_id = %s AND NOT t.is_removed
-        """, (task_id,))
-    if task is None:
-        abort(404)
-    skills = query_all(
-        "SELECT s.name FROM task_skills ts JOIN skills s ON s.skill_id = ts.skill_id WHERE ts.task_id = %s ORDER BY s.name",
-        (task_id,))
+    """Task details with required skills and received proposals (FR-04, FR-07, FR-08 views).
+    Task, skills and attachments come from crud/salih_crud.py (Salih Hafızoğlu)."""
+    conn = get_conn()
+    try:
+        task = sc.get_task_full(conn, task_id)
+        if task is None:
+            abort(404)
+        skills = sc.list_task_skills(conn, task_id)
+        attachments = sc.list_task_attachments(conn, task_id)
+    finally:
+        conn.close()
     proposals = query_all(
         """
         SELECT pr.proposal_id, pr.price, pr.delivery_days, pr.status, pr.is_shortlisted,
@@ -98,4 +114,4 @@ def task_detail(task_id):
         GROUP BY pr.proposal_id, p.display_name
         ORDER BY pr.price
         """, (task_id,))
-    return render_template("task_detail.html", task=task, skills=skills, proposals=proposals)
+    return render_template("task_detail.html", task=task, skills=skills, proposals=proposals, attachments=attachments)

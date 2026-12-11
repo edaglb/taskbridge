@@ -1,10 +1,33 @@
 {% extends "base.html" %}
 {% block title %}{{ task.title }} – TaskBridge{% endblock %}
 {% block content %}
+<div class="tb-tasks">
 <h1>{{ task.title }}</h1>
-<p><span class="pill">{{ task.status }}</span> {{ task.category }} · Budget {{ task.budget }} · Deadline {{ task.deadline }} · Client {{ task.client }}</p>
-<p>{{ task.description }}</p>
+<p><span class="pill st st-{{ task.status }}">{{ task.status }}</span> {{ task.category }} · Budget {{ task.budget }} · Deadline {{ task.deadline }} · Client {{ task.client }}</p>
+<p class="tb-muted">Posted {{ task.created_at.strftime('%Y-%m-%d') }}{% if task.updated_at and task.updated_at > task.created_at %} · last edited {{ task.updated_at.strftime('%Y-%m-%d') }}{% endif %}</p>
+{% if g.user and g.user.user_id == task.client_id and task.status == 'open' %}
+<div class="tb-actions">
+  <a class="tb-btn" href="{{ url_for('tasks.edit', task_id=task.task_id) }}">Edit task</a>
+  {% if task.proposal_count %}
+  <form method="post" action="{{ url_for('tasks.delete', task_id=task.task_id) }}"
+        onsubmit="return confirm('Cancel this task? It has {{ task.proposal_count }} proposal(s); all pending proposals will be rejected. This cannot be undone.');">
+    <button class="danger">Cancel task</button></form>
+  {% else %}
+  <form method="post" action="{{ url_for('tasks.delete', task_id=task.task_id) }}"
+        onsubmit="return confirm('Delete this task permanently? It has no proposals, so it and its attachments will be removed.');">
+    <button class="danger">Delete task</button></form>
+  {% endif %}
+</div>
+{% endif %}
+<p style="white-space:pre-line">{{ task.description }}</p>
 <p><b>Required skills:</b> {{ skills | map(attribute='name') | join(', ') or '–' }}</p>
+<p><b>Attachments:</b>{% if not attachments %} –{% endif %}</p>
+{% if attachments %}
+<ul class="tb-files">
+  {% for a in attachments %}<li><a href="{{ url_for('tasks.download_attachment', task_id=task.task_id, attachment_id=a.attachment_id) }}">{{ a.file_name }}</a>
+    <span class="tb-muted">({{ a.file_type }}, {{ '%.1f' % (a.file_size_bytes / 1024) }} KB)</span></li>{% endfor %}
+</ul>
+{% endif %}
 <h2>Proposals ({{ proposals | length }})</h2>
 <table>
   <tr><th>Freelancer</th><th>Price</th><th>Days</th><th>Rating</th><th>Status</th></tr>
@@ -13,4 +36,5 @@
       <td>{{ p.avg_rating or '–' }} ({{ p.review_count }})</td><td>{{ p.status }}{{ ' ★' if p.is_shortlisted }}</td></tr>
   {% else %}<tr><td colspan="5">No proposals yet.</td></tr>{% endfor %}
 </table>
+</div>
 {% endblock %}
