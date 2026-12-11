@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ p.display_name }} – TaskBridge{% endblock %}
+{% block content %}
+<h1>{{ p.display_name }}</h1>
+<p>{{ p.country or '' }} · freelancer since {{ p.member_since.strftime('%m.%Y') }} ·
+   rating <b>{{ rating.avg_rating or '–' }}</b> ({{ rating.review_count }} reviews)</p>
+{% if p.bio %}<p>{{ p.bio }}</p>{% endif %}
+<h2>Skills</h2>
+<p>{% for s in skills %}<span class="pill">{{ s.name }} · {{ s.experience_level }}</span> {% else %}No skills listed.{% endfor %}</p>
+<h2>Languages</h2>
+<p>{% for l in languages %}<span class="pill">{{ l.language }} ({{ l.proficiency }})</span> {% else %}No languages listed.{% endfor %}</p>
+<h2>Portfolio</h2>
+<ul>{% for item in portfolio %}<li><b>{{ item.title }}</b>{% if item.description %} – {{ item.description }}{% endif %}{% if item.project_url %} · <a href="{{ item.project_url }}" rel="nofollow noopener">link</a>{% endif %}</li>{% else %}<li>No portfolio items.</li>{% endfor %}</ul>
+<p><a href="{{ url_for('profiles.search') }}">← Back to search</a></p>
+{% endblock %}

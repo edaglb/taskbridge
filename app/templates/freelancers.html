@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Freelancers – TaskBridge{% endblock %}
+{% block content %}
+<h1>Find freelancers</h1>
+<p><a href="{{ url_for('profiles.top') }}">Top freelancer of every category →</a></p>
+<form class="filters" method="get">
+  <input name="q" placeholder="Name" value="{{ f.q or '' }}">
+  <select name="skill"><option value="">Any skill</option>{% for s in skills %}<option value="{{ s.skill_id }}" {% if f.skill_id == s.skill_id %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select>
+  <select name="category"><option value="">Any category</option>{% for c in categories %}<option value="{{ c.category_id }}" {% if f.category_id == c.category_id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>
+  <select name="language"><option value="">Any language</option>{% for l in languages %}<option {% if f.language == l.language %}selected{% endif %}>{{ l.language }}</option>{% endfor %}</select>
+  <select name="min_rating"><option value="">Any rating</option>{% for r in [4.5, 4, 3.5, 3] %}<option value="{{ r }}" {% if f.min_rating == r %}selected{% endif %}>≥ {{ r }}</option>{% endfor %}</select>
+  <button>Search</button>
+</form>
+<table>
+  <tr><th>Freelancer</th><th>Country</th><th>Avg. rating</th><th>Reviews</th><th>Completed jobs</th><th>Skills</th></tr>
+  {% for r in rows %}
+  <tr><td><a href="{{ url_for('profiles.detail', user_id=r.user_id) }}">{{ r.display_name }}</a></td><td>{{ r.country or '–' }}</td>
+      <td>{{ r.avg_rating or '–' }}</td><td>{{ r.review_count }}</td><td>{{ r.completed_jobs }}</td><td><small>{{ r.skills or '' }}</small></td></tr>
+  {% else %}<tr><td colspan="6">No freelancer matches these filters.</td></tr>{% endfor %}
+</table>
+{% set args = request.args.to_dict() %}
+<p>
+  {% if page > 1 %}{% set _ = args.update(page=page-1) %}<a href="{{ url_for('profiles.search', **args) }}">← Previous</a>{% endif %}
+  Page {{ page }}
+  {% if has_next %}{% set _ = args.update(page=page+1) %}<a href="{{ url_for('profiles.search', **args) }}">Next →</a>{% endif %}
+</p>
+{% endblock %}

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Log in – TaskBridge{% endblock %}
+{% block content %}
+<h1>Log in</h1>
+{% if error %}<p class="flash error">{{ error }}</p>{% endif %}
+<form method="post" class="stack">
+  <label>E-mail <input type="email" name="email" value="{{ email }}" required maxlength="255" autofocus></label>
+  <label>Password <input type="password" name="password" required></label>
+  <p><button type="submit">Log in</button></p>
+</form>
+<p>No account yet? <a href="{{ url_for('auth.register') }}">Register</a></p>
+{% endblock %}

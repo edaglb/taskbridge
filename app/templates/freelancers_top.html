@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Top freelancers – TaskBridge{% endblock %}
+{% block content %}
+<h1>Top freelancer per category</h1>
+<form class="filters" method="get">
+  <label>Minimum reviews in the category <input type="number" name="min_reviews" min="1" max="50" value="{{ min_reviews }}"></label>
+  <button>Apply</button>
+</form>
+<table>
+  <tr><th>Category</th><th>Freelancer</th><th>Avg. rating</th><th>Reviews in category</th></tr>
+  {% for r in rows %}
+  <tr><td>{{ r.category }}</td><td><a href="{{ url_for('profiles.detail', user_id=r.user_id) }}">{{ r.display_name }}</a></td>
+      <td>{{ r.avg_rating }}</td><td>{{ r.review_count }}</td></tr>
+  {% else %}<tr><td colspan="4">No freelancer has enough reviews yet. Try a lower minimum.</td></tr>{% endfor %}
+</table>
+{% endblock %}

@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}{{ code }} – TaskBridge{% endblock %}
+{% block content %}
+<h1>{{ code }}</h1>
+<p>{{ message }}</p>
+{% if code == 401 %}<p><a href="{{ url_for('auth.login', next=request.path) }}">Log in</a> or <a href="{{ url_for('auth.register') }}">register</a>.</p>{% endif %}
+<p><a href="{{ url_for('main.index') }}">Back to the home page</a></p>
+{% endblock %}

@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}My profile – TaskBridge{% endblock %}
+{% block content %}
+<h1>My profile</h1>
+<p><b>{{ account.email }}</b> · {{ account.role }} · member since {{ account.created_at.strftime('%d.%m.%Y') }}
+  {% if account.last_login_at %}· last login {{ account.last_login_at.strftime('%d.%m.%Y %H:%M') }}{% endif %}
+  {% if account.role == 'freelancer' %}· <a href="{{ url_for('profiles.detail', user_id=account.user_id) }}">view my public profile</a>{% endif %}</p>
+<p class="pill">Your e-mail is visible only to you and administrators.</p>
+
+<h2>Profile</h2>
+<form method="post" class="stack">
+  <label>Display name <input name="display_name" value="{{ form.display_name or account.display_name }}" required minlength="2" maxlength="100"></label>
+  {% if errors.display_name %}<p class="err">{{ errors.display_name }}</p>{% endif %}
+  <label>Country <input name="country" value="{{ form.country or account.country or '' }}" maxlength="60"></label>
+  {% if errors.country %}<p class="err">{{ errors.country }}</p>{% endif %}
+  <label>Bio <textarea name="bio" rows="4" maxlength="2000">{{ form.bio or account.bio or '' }}</textarea></label>
+  {% if errors.bio %}<p class="err">{{ errors.bio }}</p>{% endif %}
+  <p><button type="submit">Save profile</button></p>
+</form>
+
+<h2>Languages</h2>
+<table>
+  <tr><th>Language</th><th>Proficiency</th><th></th></tr>
+  {% for l in languages %}
+  <tr><td>{{ l.language }}</td><td>{{ l.proficiency }}</td>
+      <td><form method="post" action="{{ url_for('profiles.delete_language') }}"><input type="hidden" name="language" value="{{ l.language }}"><button>Remove</button></form></td></tr>
+  {% else %}<tr><td colspan="3">No languages yet.</td></tr>{% endfor %}
+</table>
+<form method="post" action="{{ url_for('profiles.add_language') }}" class="filters">
+  <input name="language" placeholder="Language, e.g. English" required minlength="2" maxlength="40">
+  <select name="proficiency">{% for p in proficiencies %}<option>{{ p }}</option>{% endfor %}</select>
+  <button>Add / update language</button>
+</form>
+
+{% if account.role == 'freelancer' %}
+<h2>Skills</h2>
+<table>
+  <tr><th>Skill</th><th>Category</th><th>Level</th><th></th></tr>
+  {% for s in my_skills %}
+  <tr><td>{{ s.name }}</td><td>{{ s.category or '–' }}</td><td>{{ s.experience_level }}</td>
+      <td><form method="post" action="{{ url_for('profiles.delete_skill', skill_id=s.skill_id) }}"><button>Remove</button></form></td></tr>
+  {% else %}<tr><td colspan="4">No skills yet.</td></tr>{% endfor %}
+</table>
+<form method="post" action="{{ url_for('profiles.add_skill') }}" class="filters">
+  <select name="skill_id" required><option value="">– skill –</option>{% for s in skills %}<option value="{{ s.skill_id }}">{{ s.name }}</option>{% endfor %}</select>
+  <select name="experience_level">{% for l in levels %}<option>{{ l }}</option>{% endfor %}</select>
+  <button>Add / update skill</button>
+</form>
+{% endif %}
+
+<h2>Account</h2>
+<p><a href="{{ url_for('auth.change_password') }}">Change password</a></p>
+<form method="post" action="{{ url_for('profiles.delete_account') }}" onsubmit="return confirm('Delete your account permanently?')">
+  <button>Delete my account</button> <small>(only possible if the account has no tasks, proposals or payments)</small>
+</form>
+{% endblock %}

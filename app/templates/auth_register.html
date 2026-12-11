@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Register – TaskBridge{% endblock %}
+{% block content %}
+<h1>Create an account</h1>
+<form method="post" class="stack" novalidate>
+  <label>I want to
+    <select name="role" required>
+      <option value="">– choose –</option>
+      <option value="client" {% if form.role == 'client' %}selected{% endif %}>post tasks (client)</option>
+      <option value="freelancer" {% if form.role == 'freelancer' %}selected{% endif %}>work on tasks (freelancer)</option>
+    </select></label>
+  {% if errors.role %}<p class="err">{{ errors.role }}</p>{% endif %}
+  <label>Display name <input name="display_name" value="{{ form.display_name }}" required minlength="2" maxlength="100"></label>
+  {% if errors.display_name %}<p class="err">{{ errors.display_name }}</p>{% endif %}
+  <label>Country (optional) <input name="country" value="{{ form.country }}" maxlength="60"></label>
+  {% if errors.country %}<p class="err">{{ errors.country }}</p>{% endif %}
+  <label>E-mail <input type="email" name="email" value="{{ form.email }}" required maxlength="255"></label>
+  {% if errors.email %}<p class="err">{{ errors.email }}</p>{% endif %}
+  <label>Password (min. 8 characters, a letter and a digit) <input type="password" name="password" required minlength="8"></label>
+  {% if errors.password %}<p class="err">{{ errors.password }}</p>{% endif %}
+  <label>Repeat password <input type="password" name="password2" required minlength="8"></label>
+  {% if errors.password2 %}<p class="err">{{ errors.password2 }}</p>{% endif %}
+  <p><button type="submit">Register</button></p>
+</form>
+<p>Already registered? <a href="{{ url_for('auth.login') }}">Log in</a></p>
+{% endblock %}
