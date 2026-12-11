@@ -70,3 +70,21 @@ queries: `sql/queries/salih_q03_q04.sql`; styles: `app/static/tasks.css` (all ru
 Uploads are stored in `uploads/tasks/` (git-ignored) under a random name; only pdf, docx, txt, zip, png, jpg up to 10 MB
 (at most 5 per task), checked on the server. Seed rows have attachment metadata only, so their download links return 404.
 `python -m crud.salih_crud --m3` runs a rolled-back demo of the Milestone 3 functions.
+
+## Proposals, dashboard, portfolio and disputes (Edagül Beğre – FR-02 portfolio, FR-07, FR-08, FR-09, FR-15 disputes)
+
+Routes: `app/proposals.py` (blueprint `proposals`); data access: `crud/edagul_crud.py`; queries: `sql/queries/edagul_q05_q06.sql`
+(Q-05 and Q-06 are loaded by `crud/edagul_crud.py` and run through Flask); templates: `proposal_form`, `my_proposals`,
+`task_proposals`, `dashboard`, `portfolio`, `dispute_form`, `disputes`.
+
+| Page | Who | What it does |
+|---|---|---|
+| `/tasks/<id>/propose` | freelancer | send a proposal (price, days, cover letter); the client gets a notification |
+| `/my-proposals` | freelancer | own proposals; edit or withdraw while `pending` |
+| `/tasks/<id>/proposals` | client (task owner) | Q-05 comparison: rating, completed jobs, price vs. task average; shortlist; **accept** (one transaction) |
+| `/dashboard` | client, freelancer | Q-06: active and past assignments with the other party, latest submission and payment status |
+| `/portfolio` | freelancer | add, edit, delete portfolio items (shown on the public profile) |
+| `/assignments/<id>/dispute`, `/disputes` | client, freelancer, admin | open a dispute; the admin closes it and may refund the held payment |
+
+Checks: `python -m crud.edagul_crud` (CRUD demo, rolled back), `python -m tests.constraint_tests` (integrity constraints,
+rolled back), `psql -d taskbridge -f sql/consistency_checks.sql` (every row must show 0 violations).

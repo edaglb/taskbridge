@@ -1,8 +1,9 @@
 """Main routes. Every database access is a raw SQL statement (no ORM)."""
 from datetime import date
 
-from flask import Blueprint, abort, render_template, request
+from flask import Blueprint, abort, g, render_template, request
 
+from crud import edagul_crud as ec
 from crud import salih_crud as sc
 from crud.yasar_crud import list_skills
 
@@ -114,4 +115,17 @@ def task_detail(task_id):
         GROUP BY pr.proposal_id, p.display_name
         ORDER BY pr.price
         """, (task_id,))
-    return render_template("task_detail.html", task=task, skills=skills, proposals=proposals, attachments=attachments)
+    # Proposal prices are private (NFR-02): only the task's client (and admins) see the list; a freelancer sees only
+    # the number of proposals and the status of his or her own proposal.
+    proposal_count = len(proposals)
+    my_proposal = None
+    if g.user is not None and g.user["role"] == "freelancer":
+        conn = get_conn()
+        try:
+            my_proposal = ec.find_my_proposal(conn, task_id, g.user["user_id"])
+        finally:
+            conn.close()
+    if g.user is None or (g.user["role"] != "admin" and g.user["user_id"] != task["client_id"]):
+        proposals = []
+    return render_template("task_detail.html", task=task, skills=skills, proposals=proposals, attachments=attachments,
+                           proposal_count=proposal_count, my_proposal=my_proposal)

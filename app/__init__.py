@@ -14,4 +14,6 @@ def create_app():
     app.register_blueprint(profiles.bp)    # profiles, languages, skills, freelancer search (FR-02, FR-03)
     from . import tasks
     app.register_blueprint(tasks.bp)       # post / edit / cancel tasks, attachments, my tasks (FR-04, FR-06)
+    from . import proposals
+    app.register_blueprint(proposals.bp)   # proposals, comparison, acceptance, dashboard, portfolio, disputes (FR-07, FR-08, FR-09)
     return app

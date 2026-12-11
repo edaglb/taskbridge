@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}My portfolio – TaskBridge{% endblock %}
+{% block content %}
+<div class="tb-tasks">
+<h1>My portfolio</h1>
+<p class="tb-muted">Sample works shown on your public profile.</p>
+<table>
+  <tr><th>Title</th><th>Description</th><th>Link</th><th></th></tr>
+  {% for i in items %}
+  <tr>
+    <td>{{ i.title }}</td><td>{{ i.description or '–' }}</td>
+    <td>{% if i.project_url %}<a href="{{ i.project_url }}" rel="nofollow noopener">open</a>{% else %}–{% endif %}</td>
+    <td>
+      <details><summary>Edit</summary>
+        <form method="post" action="{{ url_for('proposals.portfolio_edit', item_id=i.item_id) }}" class="stack">
+          <label>Title<input name="title" value="{{ i.title }}" required></label>
+          <label>Description<textarea name="description" rows="3">{{ i.description or '' }}</textarea></label>
+          <label>Link<input name="project_url" value="{{ i.project_url or '' }}"></label>
+          <p><button>Save</button></p>
+        </form>
+      </details>
+      <form method="post" action="{{ url_for('proposals.portfolio_delete', item_id=i.item_id) }}"
+            onsubmit="return confirm('Delete this portfolio item?');"><button class="danger">Delete</button></form>
+    </td>
+  </tr>
+  {% else %}<tr><td colspan="4">No portfolio items yet.</td></tr>{% endfor %}
+</table>
+<h2>Add an item</h2>
+<form method="post" class="stack" novalidate>
+  <label>Title<input name="title" value="{{ values.get('title', '') }}" required>
+    {% if errors.title %}<span class="err">{{ errors.title }}</span>{% endif %}</label>
+  <label>Description<textarea name="description" rows="3">{{ values.get('description', '') or '' }}</textarea>
+    {% if errors.description %}<span class="err">{{ errors.description }}</span>{% endif %}</label>
+  <label>Link (optional)<input name="project_url" value="{{ values.get('project_url', '') or '' }}">
+    {% if errors.project_url %}<span class="err">{{ errors.project_url }}</span>{% endif %}</label>
+  <p><button>Add</button></p>
+</form>
+</div>
+{% endblock %}

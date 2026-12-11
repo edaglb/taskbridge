@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}My proposals – TaskBridge{% endblock %}
+{% block content %}
+<div class="tb-tasks">
+<h1>My proposals</h1>
+<table>
+  <tr><th>Task</th><th class="num">Price</th><th class="num">Days</th><th>Status</th><th>Sent</th><th></th></tr>
+  {% for p in proposals %}
+  <tr>
+    <td><a href="{{ url_for('main.task_detail', task_id=p.task_id) }}">{{ p.task_title }}</a></td>
+    <td class="num">{{ p.price }}</td><td class="num">{{ p.delivery_days }}</td>
+    <td><span class="pill st st-{{ p.status }}">{{ p.status }}</span>{{ ' ★ shortlisted' if p.is_shortlisted and p.status == 'pending' }}</td>
+    <td style="white-space:nowrap">{{ p.created_at.strftime('%Y-%m-%d') }}</td>
+    <td><div class="tb-actions" style="margin:0;flex-wrap:nowrap;white-space:nowrap">
+      {% if p.status == 'pending' %}
+        <a class="tb-btn secondary" href="{{ url_for('proposals.edit_proposal', proposal_id=p.proposal_id) }}">Edit</a>
+        <form method="post" action="{{ url_for('proposals.withdraw', proposal_id=p.proposal_id) }}"
+              onsubmit="return confirm('Withdraw this proposal?');"><button class="danger">Withdraw</button></form>
+      {% elif p.assignment_id %}
+        <a class="tb-btn secondary" href="{{ url_for('proposals.dashboard') }}">Assignment #{{ p.assignment_id }}</a>
+      {% endif %}
+    </div></td>
+  </tr>
+  {% else %}<tr><td colspan="6">You have not sent any proposals yet. <a href="{{ url_for('main.tasks') }}">Browse open tasks</a>.</td></tr>{% endfor %}
+</table>
+</div>
+{% endblock %}

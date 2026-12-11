@@ -141,11 +141,11 @@ CREATE TABLE assignments (
 CREATE TABLE disputes (
     dispute_id      SERIAL      PRIMARY KEY,
     assignment_id   INTEGER     NOT NULL REFERENCES assignments(assignment_id) ON DELETE RESTRICT,
-    opened_by       INTEGER     NOT NULL REFERENCES users(user_id),
+    opened_by       INTEGER     NOT NULL REFERENCES users(user_id) ON DELETE RESTRICT,
     reason          TEXT        NOT NULL,
     status          VARCHAR(20) NOT NULL DEFAULT 'open' CHECK (status IN ('open','resolved','dismissed')),
     resolution_note TEXT,
-    resolved_by     INTEGER     REFERENCES users(user_id),          -- administrator
+    resolved_by     INTEGER     REFERENCES users(user_id) ON DELETE RESTRICT,          -- administrator
     opened_at       TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
     resolved_at     TIMESTAMP,
     CHECK (status = 'open' OR (resolved_by IS NOT NULL AND resolved_at IS NOT NULL))
@@ -193,7 +193,7 @@ CREATE TABLE payment_logs (
     payment_id INTEGER      NOT NULL REFERENCES payments(payment_id) ON DELETE RESTRICT,
     old_status VARCHAR(20),                                         -- NULL for the first 'held' entry
     new_status VARCHAR(20)  NOT NULL CHECK (new_status IN ('held','released','refunded')),
-    changed_by INTEGER      NOT NULL REFERENCES users(user_id),
+    changed_by INTEGER      NOT NULL REFERENCES users(user_id) ON DELETE RESTRICT,
     changed_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     note       VARCHAR(255)
 );
@@ -202,8 +202,8 @@ CREATE TABLE payment_logs (
 CREATE TABLE reviews (
     review_id     SERIAL    PRIMARY KEY,
     assignment_id INTEGER   NOT NULL REFERENCES assignments(assignment_id) ON DELETE RESTRICT,
-    reviewer_id   INTEGER   NOT NULL REFERENCES users(user_id),
-    reviewee_id   INTEGER   NOT NULL REFERENCES users(user_id),
+    reviewer_id   INTEGER   NOT NULL REFERENCES users(user_id) ON DELETE RESTRICT,
+    reviewee_id   INTEGER   NOT NULL REFERENCES users(user_id) ON DELETE RESTRICT,
     rating        SMALLINT  NOT NULL CHECK (rating BETWEEN 1 AND 5),
     comment       TEXT,
     is_removed    BOOLEAN   NOT NULL DEFAULT FALSE,                 -- admin moderation
@@ -216,7 +216,7 @@ CREATE TABLE reviews (
 CREATE TABLE messages (
     message_id    SERIAL    PRIMARY KEY,
     assignment_id INTEGER   NOT NULL REFERENCES assignments(assignment_id) ON DELETE CASCADE,
-    sender_id     INTEGER   NOT NULL REFERENCES users(user_id),
+    sender_id     INTEGER   NOT NULL REFERENCES users(user_id) ON DELETE RESTRICT,
     body          TEXT      NOT NULL CHECK (length(body) > 0),
     is_read       BOOLEAN   NOT NULL DEFAULT FALSE,
     sent_at       TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -247,3 +247,20 @@ CREATE INDEX ix_tasks_deadline              ON tasks (deadline);
 CREATE INDEX ix_tasks_budget                ON tasks (budget);
 CREATE INDEX ix_task_skills_skill           ON task_skills (skill_id);
 CREATE INDEX ix_task_attachments_task       ON task_attachments (task_id);
+
+-- Edagül Beğre – remaining foreign-key indexes (M2 promised an index on every FK column; also used by the admin
+-- dispute queue and by ON DELETE RESTRICT checks)
+CREATE INDEX ix_portfolio_user              ON portfolio_items (user_id);
+CREATE INDEX ix_disputes_assignment         ON disputes (assignment_id);
+CREATE INDEX ix_disputes_status             ON disputes (status, opened_at);
+CREATE INDEX ix_submission_files_submission ON submission_files (submission_id);
+CREATE INDEX ix_payment_logs_payment        ON payment_logs (payment_id);
+CREATE INDEX ix_freelancer_skills_skill     ON freelancer_skills (skill_id);
+CREATE INDEX ix_skills_category             ON skills (category_id);
+CREATE INDEX ix_tasks_category              ON tasks (category_id);
+CREATE INDEX ix_disputes_opened_by          ON disputes (opened_by);
+CREATE INDEX ix_disputes_resolved_by        ON disputes (resolved_by);
+CREATE INDEX ix_messages_sender             ON messages (sender_id);
+CREATE INDEX ix_payment_logs_changed_by     ON payment_logs (changed_by);
+CREATE INDEX ix_reviews_reviewer            ON reviews (reviewer_id);
+CREATE INDEX ix_notifications_task          ON notifications (task_id);

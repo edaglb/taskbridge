@@ -28,13 +28,29 @@
     <span class="tb-muted">({{ a.file_type }}, {{ '%.1f' % (a.file_size_bytes / 1024) }} KB)</span></li>{% endfor %}
 </ul>
 {% endif %}
-<h2>Proposals ({{ proposals | length }})</h2>
+<h2>Proposals ({{ proposal_count }})</h2>
+{% if g.user and g.user.role == 'freelancer' %}
+<div class="tb-actions">
+  {% if my_proposal %}
+    <span>Your proposal: <span class="pill st st-{{ my_proposal.status }}">{{ my_proposal.status }}</span></span>
+    <a class="tb-btn secondary" href="{{ url_for('proposals.my_proposals') }}">My proposals</a>
+  {% elif task.status == 'open' %}
+    <a class="tb-btn" href="{{ url_for('proposals.propose', task_id=task.task_id) }}">Submit a proposal</a>
+  {% endif %}
+</div>
+{% elif g.user and g.user.user_id == task.client_id and proposal_count %}
+<div class="tb-actions"><a class="tb-btn" href="{{ url_for('proposals.compare', task_id=task.task_id) }}">Compare and choose a proposal</a></div>
+{% elif not g.user %}
+<p class="tb-muted"><a href="{{ url_for('auth.login') }}">Log in</a> as a freelancer to send a proposal.</p>
+{% endif %}
+{% if proposals %}
 <table>
   <tr><th>Freelancer</th><th>Price</th><th>Days</th><th>Rating</th><th>Status</th></tr>
   {% for p in proposals %}
   <tr><td>{{ p.freelancer }}</td><td>{{ p.price }}</td><td>{{ p.delivery_days }}</td>
       <td>{{ p.avg_rating or '–' }} ({{ p.review_count }})</td><td>{{ p.status }}{{ ' ★' if p.is_shortlisted }}</td></tr>
-  {% else %}<tr><td colspan="5">No proposals yet.</td></tr>{% endfor %}
+  {% endfor %}
 </table>
+{% endif %}
 </div>
 {% endblock %}
