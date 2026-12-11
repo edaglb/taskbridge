@@ -3,7 +3,7 @@
 {% block content %}
 <div class="tb-tasks">
 <h1>Tasks</h1>
-{% if g.user and g.user.role == 'client' %}<p class="tb-actions"><a class="tb-btn" href="{{ url_for('tasks.create') }}">+ Post a task</a></p>{% endif %}
+{% if g.user and g.user.role == 'client' %}<p class="tb-actions"><a class="tb-btn" href="{{ url_for('tasks.create') }}">+ Post a task</a><a class="tb-btn secondary" href="{{ url_for('tasks.my_tasks') }}">My tasks</a></p>{% endif %}
 <form class="filters tb-filters" method="get" action="{{ url_for('main.tasks') }}">
   <label>Keyword <input name="q" placeholder="Search title or description" value="{{ q }}" maxlength="100"></label>
   <label>Category

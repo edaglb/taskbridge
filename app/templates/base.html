@@ -16,7 +16,7 @@
   </style>
 </head>
 <body>
-  <nav><a href="{{ url_for('main.index') }}">TaskBridge</a><a href="{{ url_for('main.tasks') }}">Tasks</a><a href="{{ url_for('profiles.search') }}">Freelancers</a><a href="{{ url_for('main.db_check') }}">DB check</a>
+  <nav><a href="{{ url_for('main.index') }}">TaskBridge</a><a href="{{ url_for('main.tasks') }}">Tasks</a>{% if g.user and g.user.role == 'client' %}<a href="{{ url_for('tasks.create') }}">Post a task</a><a href="{{ url_for('tasks.my_tasks') }}">My tasks</a>{% endif %}<a href="{{ url_for('profiles.search') }}">Freelancers</a><a href="{{ url_for('main.db_check') }}">DB check</a>
     <span style="float:right">
     {% if g.user %}
       <a href="{{ url_for('profiles.my_profile') }}">{{ g.user.display_name }} ({{ g.user.role }})</a>

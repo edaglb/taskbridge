@@ -1,4 +1,4 @@
-"""Post, edit, cancel/delete tasks, attachments and attachment download (Salih Hafızoğlu – FR-04).
+"""Post, edit, cancel/delete tasks, attachments and the client's task overview (Salih Hafızoğlu – FR-04, FR-06).
 
 Routes only validate input and call crud/salih_crud.py (raw, parameterised SQL, NFR-09/NFR-10). Every write runs in one
 transaction (app.auth.transaction). Uploaded files are stored under uploads/tasks/ with a random unique name; if the
@@ -299,7 +299,7 @@ def delete(task_id):
     if result == "deleted":
         _remove_files(files)                                    # rows cascaded; remove the files too
         flash(f"Task “{task['title']}” deleted (it had no proposals).")
-        return redirect(url_for("main.tasks"))
+        return redirect(url_for("tasks.my_tasks"))
     if result == "cancelled":
         flash(f"Task “{task['title']}” cancelled; its pending proposals were rejected.")
         return redirect(url_for("main.task_detail", task_id=task_id))
@@ -318,3 +318,19 @@ def download_attachment(task_id, attachment_id):
     if path is None or not path.is_file():
         abort(404)                       # e.g. seed rows only have metadata, no file on disk
     return send_file(path, as_attachment=True, download_name=att["file_name"])
+
+
+# ───────────────────────────── FR-06: my tasks (Q-04) ─────────────────────────────
+@bp.route("/my-tasks")
+@role_required("client")
+def my_tasks():
+    status = request.args.get("status", "")
+    if status not in sc.TASK_STATUSES:
+        status = ""
+    uid = g.user["user_id"]
+    with read_conn() as conn:
+        summary = sc.client_status_summary(conn, uid)                     # Q-04 (a)
+        waiting = sc.client_open_tasks_without_proposals(conn, uid)       # Q-04 (b)
+        rows = sc.list_tasks_for_client(conn, uid, status or None)
+    return render_template("my_tasks.html", summary=summary, waiting=waiting, rows=rows, status=status,
+                           statuses=sc.TASK_STATUSES)

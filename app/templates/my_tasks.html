@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}My tasks – TaskBridge{% endblock %}
+{% block content %}
+<div class="tb-tasks">
+<h1>My tasks</h1>
+<p class="tb-actions"><a class="tb-btn" href="{{ url_for('tasks.create') }}">+ Post a task</a></p>
+
+<h2>Overview by status</h2>
+<div class="tb-summary">
+  <a href="{{ url_for('tasks.my_tasks') }}" class="{{ 'active' if not status }}"><b>{{ summary | sum(attribute='task_count') }}</b>all tasks</a>
+  {% for s in summary %}
+  <a href="{{ url_for('tasks.my_tasks', status=s.status) }}" class="{{ 'active' if status == s.status }}">
+    <b>{{ s.task_count }}</b><span class="st st-{{ s.status }}">{{ s.status }}</span>
+    <span class="tb-muted" style="display:block">budget {{ s.total_budget }}</span></a>
+  {% endfor %}
+</div>
+
+{% if waiting %}
+<div class="tb-notice">
+  <b>{{ waiting | length }} open task{{ '' if waiting|length == 1 else 's' }} without any proposal for more than 7 days</b>
+  <span class="tb-muted">– consider editing the budget, deadline or description.</span>
+  <table class="tb-cards">
+    <tr class="head"><th>Task</th><th class="num">Budget</th><th>Deadline</th><th>Posted</th><th class="num">Days waiting</th><th></th></tr>
+    {% for t in waiting %}
+    <tr><td data-label="Task"><a href="{{ url_for('main.task_detail', task_id=t.task_id) }}">{{ t.title }}</a></td>
+        <td class="num" data-label="Budget">{{ t.budget }}</td><td class="date" data-label="Deadline">{{ t.deadline }}</td>
+        <td class="date" data-label="Posted">{{ t.posted_on }}</td><td class="num" data-label="Days waiting">{{ t.days_waiting }}</td>
+        <td><a href="{{ url_for('tasks.edit', task_id=t.task_id) }}">Edit</a></td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+
+<h2>{{ (status ~ ' tasks') if status else 'All my tasks' }} ({{ rows | length }})</h2>
+<form method="get" class="tb-actions" action="{{ url_for('tasks.my_tasks') }}">
+  <label>Status
+    <select name="status" onchange="this.form.submit()">
+      <option value="">all statuses</option>
+      {% for s in statuses %}<option value="{{ s }}" {{ 'selected' if status == s }}>{{ s }}</option>{% endfor %}
+    </select></label>
+  <noscript><button>Filter</button></noscript>
+</form>
+<table class="tb-cards">
+  <tr class="head"><th>Task</th><th>Status</th><th class="num">Budget</th><th>Deadline</th><th class="num">Proposals</th><th>Actions</th></tr>
+  {% for t in rows %}
+  <tr><td data-label="Task"><a href="{{ url_for('main.task_detail', task_id=t.task_id) }}">{{ t.title }}</a></td>
+      <td data-label="Status"><span class="st st-{{ t.status }}">{{ t.status }}</span></td>
+      <td class="num" data-label="Budget">{{ t.budget }}</td><td class="date" data-label="Deadline">{{ t.deadline }}</td>
+      <td class="num" data-label="Proposals">{{ t.proposal_count }}</td>
+      <td data-label="Actions"><a href="{{ url_for('main.task_detail', task_id=t.task_id) }}">Details</a>{% if t.status == 'open' %} · <a href="{{ url_for('tasks.edit', task_id=t.task_id) }}">Edit</a>{% endif %}</td></tr>
+  {% else %}
+  <tr><td colspan="6">{{ 'No tasks with this status.' if status else 'You have not posted a task yet.' }} <a href="{{ url_for('tasks.create') }}">Post a task</a></td></tr>
+  {% endfor %}
+</table>
+</div>
+{% endblock %}
