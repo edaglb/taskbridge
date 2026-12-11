@@ -14,6 +14,7 @@
     .flash{padding:8px 12px;border-radius:6px;background:#e6f2e6} .flash.error,.err{color:#a61b1b} .flash.error{background:#fdecec}
     .err{font-size:.9em;margin:2px 0 0} form.stack label{display:block;margin-top:10px} form.stack input,form.stack select,form.stack textarea{display:block;width:100%;max-width:420px;padding:6px;margin-top:4px}
   </style>
+  <link rel="stylesheet" href="{{ url_for('static', filename='tasks.css') }}">
 </head>
 <body>
   <nav><a href="{{ url_for('main.index') }}">TaskBridge</a><a href="{{ url_for('main.tasks') }}">Tasks</a>{% if g.user and g.user.role == 'client' %}<a href="{{ url_for('tasks.create') }}">Post a task</a><a href="{{ url_for('tasks.my_tasks') }}">My tasks</a>{% endif %}<a href="{{ url_for('profiles.search') }}">Freelancers</a><a href="{{ url_for('main.db_check') }}">DB check</a>
