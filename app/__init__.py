@@ -8,8 +8,9 @@ def create_app():
     # Session-based login (Milestone 1 feedback: sessions instead of JWT) will use this key.
     app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-only-change-me")
 
-    from . import auth, profiles, routes
+    from . import auth, profiles, routes, submissions
     app.register_blueprint(routes.bp)
+    app.register_blueprint(submissions.bp) # submissions, revisions, payments, Q-07/Q-08 reports (FR-10–FR-12)
     app.register_blueprint(auth.bp)        # register / login / logout, access control (FR-01, NFR-01)
     app.register_blueprint(profiles.bp)    # profiles, languages, skills, freelancer search (FR-02, FR-03)
     from . import tasks

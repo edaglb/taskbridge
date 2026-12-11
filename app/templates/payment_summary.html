@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Monthly payment summary – TaskBridge{% endblock %}
+{% block content %}
+<h1>Monthly payment summary (Q-08)</h1>
+{% if g.user.role == 'admin' %}
+<form class="filters" method="get">
+  <label>Freelancer ID <input type="number" name="freelancer_id" min="1" value="{{ freelancer_id or '' }}" placeholder="empty = all freelancers"></label>
+  <button>Show</button>
+</form>
+<p>{% if freelancer_id %}Freelancer #{{ freelancer_id }}{% else %}All freelancers{% endif %}</p>
+{% else %}
+<p>Your earnings: amounts that entered escrow (held), were paid to you (released) or were returned to the client (refunded) in each month.</p>
+{% endif %}
+<table>
+  <tr><th>Month</th><th>Released</th><th>Held</th><th>Refunded</th></tr>
+  {% for r in rows %}
+  <tr><td>{{ r.pay_month.strftime('%Y-%m') }}</td><td>{{ r.released }}</td><td>{{ r.held }}</td><td>{{ r.refunded }}</td></tr>
+  {% else %}<tr><td colspan="4">No payment activity yet.</td></tr>{% endfor %}
+  {% if rows %}<tr><th>Total</th><th>{{ totals.released }}</th><th>{{ totals.held }}</th><th>{{ totals.refunded }}</th></tr>{% endif %}
+</table>
+<p><a href="{{ url_for('submissions.payments') }}">Back to payments</a></p>
+{% endblock %}

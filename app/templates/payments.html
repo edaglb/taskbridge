@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Payments – TaskBridge{% endblock %}
+{% block content %}
+<h1>Payments</h1>
+<p>{% if g.user.role == 'admin' %}All payments on the platform.{% else %}Payments of your own assignments.{% endif %}
+   Every status change is recorded in the audit log below each payment.
+   {% if g.user.role in ('freelancer', 'admin') %}<a href="{{ url_for('submissions.payment_summary') }}">Monthly summary</a>{% endif %}
+   {% if g.user.role == 'admin' %} · <a href="{{ url_for('submissions.revision_report') }}">Revision report</a>{% endif %}</p>
+<table>
+  <tr><th>Payment</th><th>Task</th><th>Amount</th><th>Status</th><th>Your role</th><th>Audit log</th></tr>
+  {% for p in rows %}
+  <tr>
+    <td>#{{ p.payment_id }}</td>
+    <td>{% if p.my_role != 'admin' %}<a href="{{ url_for('submissions.assignment_submissions', assignment_id=p.assignment_id) }}">{{ p.task }}</a>{% else %}{{ p.task }}{% endif %}</td>
+    <td>{{ p.amount }}</td>
+    <td><span class="pill">{{ p.status }}</span></td>
+    <td>{{ p.my_role }}</td>
+    <td><small>{% for l in p.logs %}{{ l.changed_at.strftime('%Y-%m-%d') }}: {{ l.old_status or '–' }} → {{ l.new_status }} by {{ l.changed_by_name }}{% if l.note %} ({{ l.note }}){% endif %}<br>{% endfor %}</small>
+      {% if g.user.role == 'admin' and p.status == 'held' %}
+      <form method="post" action="{{ url_for('submissions.refund', assignment_id=p.assignment_id) }}" onsubmit="return confirm('Refund payment #{{ p.payment_id }}?')">
+        <input name="note" placeholder="Reason for the refund" minlength="5" maxlength="255" required> <button>Refund</button></form>
+      {% endif %}</td>
+  </tr>
+  {% else %}<tr><td colspan="6">No payments yet.</td></tr>{% endfor %}
+</table>
+<p>{% if page > 1 %}<a href="{{ url_for('submissions.payments', page=page - 1) }}">← Previous</a>{% endif %}
+   Page {{ page }}
+   {% if has_next %}<a href="{{ url_for('submissions.payments', page=page + 1) }}">Next →</a>{% endif %}</p>
+{% endblock %}

@@ -20,6 +20,7 @@
   <nav><a href="{{ url_for('main.index') }}">TaskBridge</a><a href="{{ url_for('main.tasks') }}">Tasks</a>{% if g.user and g.user.role == 'client' %}<a href="{{ url_for('tasks.create') }}">Post a task</a><a href="{{ url_for('tasks.my_tasks') }}">My tasks</a>{% endif %}{% if g.user and g.user.role == 'freelancer' %}<a href="{{ url_for('proposals.my_proposals') }}">My proposals</a><a href="{{ url_for('proposals.portfolio') }}">Portfolio</a>{% endif %}{% if g.user %}<a href="{{ url_for('proposals.dashboard') }}">Dashboard</a><a href="{{ url_for('proposals.disputes') }}">Disputes</a>{% endif %}<a href="{{ url_for('profiles.search') }}">Freelancers</a><a href="{{ url_for('main.db_check') }}">DB check</a>
     <span style="float:right">
     {% if g.user %}
+      <a href="{{ url_for('submissions.payments') }}">Payments</a>
       <a href="{{ url_for('profiles.my_profile') }}">{{ g.user.display_name }} ({{ g.user.role }})</a>
       <form method="post" action="{{ url_for('auth.logout') }}" style="display:inline"><button>Log out</button></form>
     {% else %}
