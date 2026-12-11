@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Report a problem – TaskBridge{% endblock %}
+{% block content %}
+<div class="tb-tasks">
+<h1>Report a problem</h1>
+<p>Assignment #{{ assignment.assignment_id }} – {{ assignment.title }} ({{ assignment.status }})</p>
+<form method="post" class="stack" novalidate>
+  <label>What went wrong?
+    <textarea name="reason" rows="6" required>{{ reason }}</textarea>
+    {% if error %}<span class="err">{{ error }}</span>{% endif %}</label>
+  <p class="tb-actions"><button>Open dispute</button>
+    <a class="tb-btn secondary" href="{{ url_for('proposals.dashboard') }}">Cancel</a></p>
+</form>
+</div>
+{% endblock %}

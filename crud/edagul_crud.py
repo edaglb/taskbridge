@@ -8,10 +8,31 @@ Run the demo (rolls everything back, so the data stays untouched):
     python -m crud.edagul_crud --commit   # keep the changes
 """
 import sys
+from pathlib import Path
 
 import psycopg2.extras
 
 from app.db import get_conn
+
+QUERY_FILE = Path(__file__).resolve().parent.parent / "sql" / "queries" / "edagul_q05_q06.sql"
+
+
+def _load_queries():
+    """Split sql/queries/edagul_q05_q06.sql at its '-- Q-05' / '-- Q-06' marker lines: {'Q-05': sql, 'Q-06': sql}."""
+    queries, name, lines = {}, None, []
+    for line in QUERY_FILE.read_text(encoding="utf-8").splitlines():
+        if line.startswith("-- Q-0"):
+            if name:
+                queries[name] = "\n".join(lines).strip().rstrip(";")
+            name, lines = line[3:7], []
+        if name:
+            lines.append(line)
+    if name:
+        queries[name] = "\n".join(lines).strip().rstrip(";")
+    return queries
+
+
+QUERIES = _load_queries()
 
 
 def _cur(conn):
@@ -108,6 +129,66 @@ def delete_proposal(conn, proposal_id, freelancer_id):                          
         return cur.rowcount
 
 
+def get_proposal(conn, proposal_id, freelancer_id):                                                       # R (owner only)
+    """One proposal of this freelancer with its task title (used to pre-fill the edit form)."""
+    with _cur(conn) as cur:
+        cur.execute("""SELECT pr.proposal_id, pr.task_id, pr.price, pr.delivery_days, pr.cover_letter, pr.status,
+                              t.title AS task_title
+                       FROM proposals pr JOIN tasks t ON t.task_id = pr.task_id
+                       WHERE pr.proposal_id = %s AND pr.freelancer_id = %s""", (proposal_id, freelancer_id))
+        return cur.fetchone()
+
+
+def list_proposals_for_freelancer(conn, freelancer_id):                                                   # R
+    """FR-07: all proposals of one freelancer (newest first) with the task they were made on."""
+    with _cur(conn) as cur:
+        cur.execute("""SELECT pr.proposal_id, pr.task_id, pr.price, pr.delivery_days, pr.status, pr.is_shortlisted,
+                              pr.created_at, t.title AS task_title, t.status AS task_status,
+                              a.assignment_id
+                       FROM proposals pr
+                       JOIN tasks t ON t.task_id = pr.task_id
+                       LEFT JOIN assignments a ON a.proposal_id = pr.proposal_id
+                       WHERE pr.freelancer_id = %s
+                       ORDER BY pr.created_at DESC""", (freelancer_id,))
+        return cur.fetchall()
+
+
+def get_task_for_proposal(conn, task_id):                                                                 # R
+    """The few task columns the proposal pages need (title, owner, status)."""
+    with _cur(conn) as cur:
+        cur.execute("""SELECT t.task_id, t.title, t.budget, t.deadline, t.status, t.client_id,
+                              (SELECT COUNT(*) FROM proposals p WHERE p.task_id = t.task_id AND p.status <> 'withdrawn') AS proposal_count
+                       FROM tasks t WHERE t.task_id = %s AND NOT t.is_removed""", (task_id,))
+        return cur.fetchone()
+
+
+def find_my_proposal(conn, task_id, freelancer_id):                                                       # R
+    with _cur(conn) as cur:
+        cur.execute("SELECT proposal_id, status FROM proposals WHERE task_id = %s AND freelancer_id = %s",
+                    (task_id, freelancer_id))
+        return cur.fetchone()
+
+
+def compare_proposals(conn, task_id, client_id):                                                          # R  (Q-05)
+    """FR-08: Q-05 for the owner of the task only (None for anyone else)."""
+    with _cur(conn) as cur:
+        cur.execute("SELECT 1 FROM tasks WHERE task_id = %s AND client_id = %s", (task_id, client_id))
+        if cur.fetchone() is None:
+            return None
+        cur.execute(QUERIES["Q-05"], {"task_id": task_id})
+        return cur.fetchall()
+
+
+def get_proposal_parties(conn, proposal_id):                                                              # R
+    """Freelancer, client and task of a proposal (needed to address notifications)."""
+    with _cur(conn) as cur:
+        cur.execute("""SELECT pr.freelancer_id, t.client_id, t.task_id, t.title, p.display_name AS freelancer_name
+                       FROM proposals pr JOIN tasks t ON t.task_id = pr.task_id
+                       JOIN profiles p ON p.user_id = pr.freelancer_id
+                       WHERE pr.proposal_id = %s""", (proposal_id,))
+        return cur.fetchone()
+
+
 # ───────────────────────────── assignments (FR-08, FR-09) ─────────────────────────────
 def accept_proposal(conn, proposal_id, client_id):                                                        # C + U (one transaction)
     """FR-08: accept exactly one proposal.
@@ -150,6 +231,23 @@ def list_assignments_for_user(conn, user_id):                                   
         return cur.fetchall()
 
 
+def dashboard(conn, user_id):                                                                              # R  (Q-06)
+    """FR-09: Q-06 – active and past assignments of the user with the other party, latest submission and payment status."""
+    with _cur(conn) as cur:
+        cur.execute(QUERIES["Q-06"], {"uid": user_id})
+        return cur.fetchall()
+
+
+def get_assignment_for_party(conn, assignment_id, user_id):                                               # R (parties only)
+    """Assignment header for the client or the freelancer of it; None for anybody else."""
+    with _cur(conn) as cur:
+        cur.execute("""SELECT a.assignment_id, a.status, t.title, t.client_id, pr.freelancer_id
+                       FROM assignments a JOIN proposals pr ON pr.proposal_id = a.proposal_id
+                       JOIN tasks t ON t.task_id = a.task_id
+                       WHERE a.assignment_id = %s AND %s IN (t.client_id, pr.freelancer_id)""", (assignment_id, user_id))
+        return cur.fetchone()
+
+
 def cancel_assignment(conn, assignment_id, client_id):                                                    # U (one transaction)
     """Client cancels an active assignment: task → cancelled, held payment → refunded (with audit row)."""
     with _cur(conn) as cur:
@@ -171,6 +269,34 @@ def cancel_assignment(conn, assignment_id, client_id):                          
     # No DELETE for assignments: they are referenced by submissions, payments and reviews (ON DELETE RESTRICT).
 
 
+def cancel_assignment_as_admin(conn, assignment_id, admin_id, note):                                      # U (one transaction)
+    """FR-15 / FR-12: an administrator closes an active assignment while resolving a dispute: assignment and task →
+    cancelled, held payment → refunded with an audit row (NFR-07). Returns True/False like cancel_assignment()."""
+    with _cur(conn) as cur:
+        cur.execute(
+            """UPDATE assignments a SET status = 'cancelled' FROM tasks t
+               WHERE a.assignment_id = %s AND a.status = 'active' AND t.task_id = a.task_id
+                 AND EXISTS (SELECT 1 FROM users WHERE user_id = %s AND role = 'admin' AND account_status = 'active')
+               RETURNING a.task_id""", (assignment_id, admin_id))
+        row = cur.fetchone()
+        if row is None:
+            return False
+        cur.execute("UPDATE tasks SET status = 'cancelled', updated_at = NOW() WHERE task_id = %s", (row["task_id"],))
+        cur.execute("UPDATE payments SET status = 'refunded', updated_at = NOW() "
+                    "WHERE assignment_id = %s AND status = 'held' RETURNING payment_id", (assignment_id,))
+        pay = cur.fetchone()
+        if pay:
+            cur.execute("INSERT INTO payment_logs (payment_id, old_status, new_status, changed_by, note) "
+                        "VALUES (%s, 'held', 'refunded', %s, %s)", (pay["payment_id"], admin_id, note[:255]))
+        return True
+
+
+def get_dispute(conn, dispute_id):                                                                        # R
+    with _cur(conn) as cur:
+        cur.execute("SELECT dispute_id, assignment_id, status FROM disputes WHERE dispute_id = %s", (dispute_id,))
+        return cur.fetchone()
+
+
 # ───────────────────────────── disputes (FR-15) ─────────────────────────────
 def open_dispute(conn, assignment_id, user_id, reason):                                                   # C
     """The client or the freelancer of the assignment opens a dispute."""
@@ -185,7 +311,7 @@ def open_dispute(conn, assignment_id, user_id, reason):                         
         return row["dispute_id"] if row else None
 
 
-def list_disputes(conn, status="open"):                                                                   # R (admin view)
+def list_disputes(conn, status="open", limit=50):                                                         # R (admin view)
     with _cur(conn) as cur:
         cur.execute(
             """SELECT d.dispute_id, d.status, d.reason, d.opened_at, t.title AS task, p.display_name AS opened_by
@@ -193,7 +319,23 @@ def list_disputes(conn, status="open"):                                         
                JOIN assignments a ON a.assignment_id = d.assignment_id
                JOIN tasks t       ON t.task_id       = a.task_id
                JOIN profiles p    ON p.user_id       = d.opened_by
-               WHERE d.status = %s ORDER BY d.opened_at""", (status,))
+               WHERE d.status = %s ORDER BY d.opened_at LIMIT %s""", (status, limit))
+        return cur.fetchall()
+
+
+def list_disputes_for_user(conn, user_id):                                                                # R (own disputes)
+    """Disputes the user opened or that concern one of the user's assignments."""
+    with _cur(conn) as cur:
+        cur.execute(
+            """SELECT d.dispute_id, d.assignment_id, d.status, d.reason, d.resolution_note, d.opened_at, d.resolved_at,
+                      t.title AS task, p.display_name AS opened_by
+               FROM disputes d
+               JOIN assignments a ON a.assignment_id = d.assignment_id
+               JOIN proposals pr  ON pr.proposal_id  = a.proposal_id
+               JOIN tasks t       ON t.task_id       = a.task_id
+               JOIN profiles p    ON p.user_id       = d.opened_by
+               WHERE t.client_id = %(u)s OR pr.freelancer_id = %(u)s
+               ORDER BY d.opened_at DESC""", {"u": user_id})
         return cur.fetchall()
 
 

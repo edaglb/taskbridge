@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit proposal' if proposal else 'New proposal' }} – TaskBridge{% endblock %}
+{% block content %}
+<div class="tb-tasks">
+<h1>{{ 'Edit your proposal' if proposal else 'Submit a proposal' }}</h1>
+<p>Task: <a href="{{ url_for('main.task_detail', task_id=task.task_id) }}">{{ task.title }}</a>
+  {% if task.budget %}· Client budget {{ task.budget }}{% endif %}</p>
+<form method="post" action="{{ action }}" class="stack" novalidate>
+  <label>Your price
+    <input name="price" inputmode="decimal" value="{{ values.get('price', '') }}" required>
+    {% if errors.price %}<span class="err">{{ errors.price }}</span>{% endif %}</label>
+  <label>Delivery time (days)
+    <input name="delivery_days" inputmode="numeric" value="{{ values.get('delivery_days', '') }}" required>
+    {% if errors.delivery_days %}<span class="err">{{ errors.delivery_days }}</span>{% endif %}</label>
+  <label>Cover letter
+    <textarea name="cover_letter" rows="7" required>{{ values.get('cover_letter', '') }}</textarea>
+    {% if errors.cover_letter %}<span class="err">{{ errors.cover_letter }}</span>{% endif %}</label>
+  <p class="tb-actions"><button>{{ 'Save changes' if proposal else 'Send proposal' }}</button>
+    <a class="tb-btn secondary" href="{{ url_for('main.task_detail', task_id=task.task_id) }}">Cancel</a></p>
+</form>
+</div>
+{% endblock %}

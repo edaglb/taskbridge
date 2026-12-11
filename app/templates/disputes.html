@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Disputes – TaskBridge{% endblock %}
+{% block content %}
+<div class="tb-tasks">
+<h1>{{ 'Dispute queue' if g.user.role == 'admin' else 'My disputes' }}</h1>
+{% if g.user.role == 'admin' %}
+<p class="tb-actions">
+  <a class="tb-btn {{ '' if status == 'open' else 'secondary' }}" href="{{ url_for('proposals.disputes', status='open') }}">Open</a>
+  <a class="tb-btn {{ '' if status == 'resolved' else 'secondary' }}" href="{{ url_for('proposals.disputes', status='resolved') }}">Resolved</a>
+  <a class="tb-btn {{ '' if status == 'dismissed' else 'secondary' }}" href="{{ url_for('proposals.disputes', status='dismissed') }}">Dismissed</a>
+</p>
+{% endif %}
+<table>
+  <tr><th class="num">#</th><th>Task</th><th style="white-space:nowrap">Opened by</th><th>Reason</th><th style="white-space:nowrap">Status</th><th>Opened</th><th></th></tr>
+  {% for d in rows %}
+  <tr>
+    <td class="num">{{ d.dispute_id }}</td><td>{{ d.task }}</td><td style="white-space:nowrap">{{ d.opened_by }}</td>
+    <td style="white-space:pre-line">{{ d.reason }}{% if d.resolution_note %}<br><b>Resolution:</b> {{ d.resolution_note }}{% endif %}</td>
+    <td style="white-space:nowrap"><span class="pill st">{{ d.status }}</span></td><td style="white-space:nowrap">{{ d.opened_at.strftime('%Y-%m-%d') }}</td>
+    <td>
+      {% if g.user.role == 'admin' and d.status == 'open' %}
+      <form method="post" action="{{ url_for('proposals.resolve_dispute', dispute_id=d.dispute_id) }}"
+            style="display:flex;flex-wrap:wrap;gap:6px;min-width:240px">
+        <select name="status"><option value="resolved">Resolved</option><option value="dismissed">Dismissed</option></select>
+        <input name="resolution_note" placeholder="Resolution note" required style="flex:1;min-width:140px">
+        <label class="tb-muted" style="flex-basis:100%"><input type="checkbox" name="refund" value="1"> refund payment and cancel the assignment</label>
+        <button>Close</button>
+      </form>
+      {% endif %}
+    </td>
+  </tr>
+  {% else %}<tr><td colspan="7">No disputes.</td></tr>{% endfor %}
+</table>
+{% if g.user.role == 'admin' and rows | length >= 50 %}<p class="tb-muted">Showing the oldest 50 disputes of this status.</p>{% endif %}
+</div>
+{% endblock %}

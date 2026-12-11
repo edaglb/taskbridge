@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Dashboard – TaskBridge{% endblock %}
+{% block content %}
+<div class="tb-tasks">
+<h1>My assignments</h1>
+<p class="tb-muted">Active and past jobs where you are the client or the freelancer (newest first).</p>
+<table>
+  <tr><th class="num">#</th><th>Task</th><th>My role</th><th>Other party</th><th>Status</th><th>Latest submission</th><th>Payment</th><th>Started</th><th></th></tr>
+  {% for r in rows %}
+  <tr>
+    <td class="num">{{ r.assignment_id }}</td><td>{{ r.title }}</td><td>{{ r.my_role }}</td><td>{{ r.other_party }}</td>
+    <td><span class="pill st st-{{ r.assignment_status }}">{{ r.assignment_status }}</span></td>
+    <td>{{ (r.latest_submission_status or '–') | replace('_', ' ') }}</td><td style="white-space:nowrap">{{ r.payment_status or '–' }}</td>
+    <td style="white-space:nowrap">{{ r.started_at.strftime('%Y-%m-%d') }}</td>
+    <td><a href="{{ url_for('proposals.open_dispute', assignment_id=r.assignment_id) }}">Report&nbsp;problem</a></td>
+  </tr>
+  {% else %}<tr><td colspan="9">No assignments yet.</td></tr>{% endfor %}
+</table>
+</div>
+{% endblock %}
