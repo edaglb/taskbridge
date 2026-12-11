@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Admin Reports · TaskBridge{% endblock %}
+
+{% block content %}
+<div class="tb-tasks">
+  <h1>Admin Reports</h1>
+
+  <h2>Q-09 Category Statistics</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Category</th><th>Tasks</th><th>Completion</th>
+        <th>Released Payments</th><th>Average Rating</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in categories %}
+      <tr>
+        <td>{{ row.category }}</td>
+        <td>{{ row.task_count }}</td>
+        <td>{{ row.completion_rate_pct }}%</td>
+        <td>{{ row.released_volume }}</td>
+        <td>{{ row.avg_rating if row.avg_rating is not none else '—' }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5">No categories found.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>Q-10 Moderation Queue</h2>
+  <table>
+    <thead>
+      <tr><th>User ID</th><th>Name</th><th>Role</th><th>Reasons</th></tr>
+    </thead>
+    <tbody>
+      {% for row in flagged_users %}
+      <tr>
+        <td>{{ row.user_id }}</td>
+        <td>{{ row.display_name or '—' }}</td>
+        <td>{{ row.role }}</td>
+        <td>{{ row.moderation_reasons }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4">No flagged users.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
