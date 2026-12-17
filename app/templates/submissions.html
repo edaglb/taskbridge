@@ -23,7 +23,7 @@
     {% for f in v.files %}
     <li><a href="{{ url_for('submissions.download_file', file_id=f.file_id) }}">{{ f.file_name }}</a>
         ({{ f.file_type }}, {% if f.file_size_bytes < 1024 %}{{ f.file_size_bytes }} bytes{% else %}{{ (f.file_size_bytes / 1024)|round(1) }} KB{% endif %})
-        {% if info.my_role == 'freelancer' and v.status == 'pending_review' %}
+        {% if info.my_role == 'freelancer' and v.status == 'pending_review' and info.status == 'active' and v.files|length > 1 %}
         <form method="post" action="{{ url_for('submissions.delete_file', file_id=f.file_id) }}" style="display:inline"
               onsubmit="return confirm('Remove this file?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Remove</button></form>
         {% endif %}</li>
