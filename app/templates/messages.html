@@ -17,7 +17,7 @@
 </ul>
 
 <form method="post">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <label for="body">Message</label><br>
   <textarea id="body" name="body" rows="3" required></textarea><br>
   <button type="submit">Send</button>
@@ -29,7 +29,7 @@
   {% else %}
     <form method="post"
           action="{{ url_for('messages.submit_review', assignment_id=assignment_id) }}">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
       <label for="rating">Rating (1–5)</label>
       <input id="rating" name="rating" type="number" min="1" max="5" required>

@@ -6,6 +6,7 @@
 <p>Task: <a href="{{ url_for('main.task_detail', task_id=task.task_id) }}">{{ task.title }}</a>
   {% if task.budget %}· Client budget {{ task.budget }}{% endif %}</p>
 <form method="post" action="{{ action }}" class="stack" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <label>Your price
     <input name="price" inputmode="decimal" value="{{ values.get('price', '') }}" required>
     {% if errors.price %}<span class="err">{{ errors.price }}</span>{% endif %}</label>

@@ -5,6 +5,7 @@
 <h1>Report a problem</h1>
 <p>Assignment #{{ assignment.assignment_id }} – {{ assignment.title }} ({{ assignment.status }})</p>
 <form method="post" class="stack" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <label>What went wrong?
     <textarea name="reason" rows="6" required>{{ reason }}</textarea>
     {% if error %}<span class="err">{{ error }}</span>{% endif %}</label>

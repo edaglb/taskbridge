@@ -18,6 +18,7 @@
     <td><small>{% for l in p.logs %}{{ l.changed_at.strftime('%Y-%m-%d') }}: {{ l.old_status or '–' }} → {{ l.new_status }} by {{ l.changed_by_name }}{% if l.note %} ({{ l.note }}){% endif %}<br>{% endfor %}</small>
       {% if g.user.role == 'admin' and p.status == 'held' %}
       <form method="post" action="{{ url_for('submissions.refund', assignment_id=p.assignment_id) }}" onsubmit="return confirm('Refund payment #{{ p.payment_id }}?')">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input name="note" placeholder="Reason for the refund" minlength="5" maxlength="255" required> <button>Refund</button></form>
       {% endif %}</td>
   </tr>

@@ -3,6 +3,7 @@
 {% block content %}
 <h1>Create an account</h1>
 <form method="post" class="stack" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <label>I want to
     <select name="role" required>
       <option value="">– choose –</option>

@@ -21,6 +21,7 @@
       {% if g.user.role == 'admin' and d.status == 'open' %}
       <form method="post" action="{{ url_for('proposals.resolve_dispute', dispute_id=d.dispute_id) }}"
             style="display:flex;flex-wrap:wrap;gap:6px;min-width:240px">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <select name="status"><option value="resolved">Resolved</option><option value="dismissed">Dismissed</option></select>
         <input name="resolution_note" placeholder="Resolution note" required style="flex:1;min-width:140px">
         <label class="tb-muted" style="flex-basis:100%"><input type="checkbox" name="refund" value="1"> refund payment and cancel the assignment</label>

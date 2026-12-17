@@ -1,5 +1,4 @@
 from contextlib import closing
-from secrets import token_urlsafe
 
 from flask import (
     Blueprint,
@@ -9,7 +8,7 @@ from flask import (
     redirect,
     render_template,
     request,
-    session,
+   
     url_for,
 )
 from psycopg2.extras import RealDictCursor
@@ -29,10 +28,6 @@ def thread(assignment_id):
 
     try:
         if request.method == "POST":
-            token = session.get("message_csrf")
-            if not token or request.form.get("csrf_token") != token:
-                abort(400)
-
             body = request.form.get("body", "").strip()
             with closing(get_conn()) as conn, conn:
                 send_message(conn, assignment_id, user_id, body)
@@ -67,9 +62,6 @@ def thread(assignment_id):
     except ValueError as error:
         abort(400, description=str(error))
 
-    if "message_csrf" not in session:
-        session["message_csrf"] = token_urlsafe(32)
-
     return render_template(
         "messages.html",
         assignment_id=assignment_id,
@@ -78,17 +70,12 @@ def thread(assignment_id):
             review_state and review_state["assignment_completed"]
         ),
         review_submitted=bool(review_state and review_state["review_submitted"]),
-        csrf_token=session["message_csrf"],
     )
 
 
 @bp.post("/assignments/<int:assignment_id>/review")
 @login_required
 def submit_review(assignment_id):
-    token = session.get("message_csrf")
-    if not token or request.form.get("csrf_token") != token:
-        abort(400)
-
     rating = request.form.get("rating", type=int)
     if rating not in range(1, 6):
         abort(400, description="Rating must be between 1 and 5.")

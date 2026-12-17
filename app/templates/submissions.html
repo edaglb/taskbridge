@@ -25,15 +25,17 @@
         ({{ f.file_type }}, {% if f.file_size_bytes < 1024 %}{{ f.file_size_bytes }} bytes{% else %}{{ (f.file_size_bytes / 1024)|round(1) }} KB{% endif %})
         {% if info.my_role == 'freelancer' and v.status == 'pending_review' %}
         <form method="post" action="{{ url_for('submissions.delete_file', file_id=f.file_id) }}" style="display:inline"
-              onsubmit="return confirm('Remove this file?')"><button>Remove</button></form>
+              onsubmit="return confirm('Remove this file?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Remove</button></form>
         {% endif %}</li>
     {% else %}<li>No files.</li>{% endfor %}
   </ul>
   {% if info.my_role == 'client' and v.status == 'pending_review' and info.status == 'active' %}
   <form method="post" action="{{ url_for('submissions.approve', submission_id=v.submission_id) }}" style="display:inline"
         onsubmit="return confirm('Approve this version? The task is completed and the payment is released.')">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button>Approve and release payment</button></form>
   <form method="post" action="{{ url_for('submissions.request_revision', submission_id=v.submission_id) }}" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>Revision feedback (required) <textarea name="feedback" rows="3" minlength="5" maxlength="2000" required></textarea></label>
     <button>Request revision</button></form>
   {% endif %}
@@ -43,6 +45,7 @@
 {% if can_submit %}
 <h2>Submit {% if versions %}a new version{% else %}your work{% endif %}</h2>
 <form method="post" action="{{ url_for('submissions.submit', assignment_id=info.assignment_id) }}" enctype="multipart/form-data" class="stack">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <label>Notes for the client <textarea name="notes" rows="3" maxlength="5000"></textarea></label>
   <label>Files (1–{{ max_files }}; {{ allowed|join(', ') }}; max 10 MB each)
     <input type="file" name="files" multiple required accept="{% for a in allowed %}.{{ a }}{% if not loop.last %},{% endif %}{% endfor %}"></label>

@@ -22,7 +22,7 @@
     {% if g.user %}
       <a href="{{ url_for('submissions.payments') }}">Payments</a>
       <a href="{{ url_for('profiles.my_profile') }}">{{ g.user.display_name }} ({{ g.user.role }})</a>
-      <form method="post" action="{{ url_for('auth.logout') }}" style="display:inline"><button>Log out</button></form>
+      <form method="post" action="{{ url_for('auth.logout') }}" style="display:inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Log out</button></form>
     {% else %}
       <a href="{{ url_for('auth.login') }}">Log in</a><a href="{{ url_for('auth.register') }}">Register</a>
     {% endif %}

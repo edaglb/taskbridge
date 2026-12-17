@@ -6,7 +6,7 @@
   <h1>Skill Catalog</h1>
 
   <form method="post">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label for="name">Skill name</label>
     <input id="name" name="name" maxlength="80" required>
 

@@ -11,10 +11,12 @@
   {% if task.proposal_count %}
   <form method="post" action="{{ url_for('tasks.delete', task_id=task.task_id) }}"
         onsubmit="return confirm('Cancel this task? It has {{ task.proposal_count }} proposal(s); all pending proposals will be rejected. This cannot be undone.');">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button class="danger">Cancel task</button></form>
   {% else %}
   <form method="post" action="{{ url_for('tasks.delete', task_id=task.task_id) }}"
         onsubmit="return confirm('Delete this task permanently? It has no proposals, so it and its attachments will be removed.');">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button class="danger">Delete task</button></form>
   {% endif %}
 </div>
