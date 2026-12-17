@@ -36,7 +36,7 @@ Windows PowerShell: use `$env:PGPASSWORD="..."` instead of `export`.
 Useful pages: `/db-check` (connection test), `/tasks` (search with filters and pagination), `/tasks/<id>` (task with proposals),
 `/register`, `/login` (seed users: `user<N>@taskbridge.example` / `Password123!`), `/profile` (own profile, languages, skills),
 `/freelancers` (Q-01 search), `/freelancers/top` (Q-02), `/freelancers/<id>` (public profile),
-`/payments` (payment history with audit log; admins can refund held payments), `/assignments/<id>/submissions`
+`/payments` (payment history with audit log; admins can refund the held payment of an active assignment), `/assignments/<id>/submissions`
 (submit versions with files, request revision, approve = complete + release payment), `/payments/summary` (Q-08,
 freelancer / admin), `/reports/revisions` (Q-07, admin).
 
@@ -91,3 +91,38 @@ Routes: `app/proposals.py` (blueprint `proposals`); data access: `crud/edagul_cr
 
 Checks: `python -m crud.edagul_crud` (CRUD demo, rolled back), `python -m tests.constraint_tests` (integrity constraints,
 rolled back), `psql -d taskbridge -f sql/consistency_checks.sql` (every row must show 0 violations).
+
+## Submissions and payments (Eray Akdemir – FR-10, FR-11, FR-12, NFR-07, NFR-08)
+
+Routes: `app/submissions.py` (blueprint `submissions`); data access: `crud/eray_crud.py`; queries:
+`sql/queries/eray_q07_q08.sql` (Q-07 and Q-08, loaded by name); templates: `submissions`, `payments`, `payment_summary`,
+`revision_report`. The submissions page of an assignment is linked from `/dashboard` and `/payments`.
+
+| Page | Who | What it does |
+|---|---|---|
+| `/assignments/<id>/submissions` (GET) | client, freelancer of the assignment | all versions with files, feedback and review times |
+| `/assignments/<id>/submissions` (POST) | freelancer | new version with 1–5 files (pdf, docx, txt, zip, png, jpg, ≤ 10 MB); task → `submitted`; client notified |
+| `/submission-files/<id>/delete` (POST) | freelancer | remove a file of the pending version (a version keeps at least one file) |
+| `/submission-files/<id>` | both parties | download a deliverable |
+| `/submissions/<id>/revision` (POST) | client | send the pending version back with feedback (5–2000 characters); task → `in_progress`; freelancer notified |
+| `/submissions/<id>/approve` (POST) | client | one transaction: version approved, assignment and task completed, payment released, audit row, notification |
+| `/payments` | everyone logged in | own payments with their audit log (admins: all, 20 per page) |
+| `/payments/<assignment_id>/refund` (POST) | admin | one transaction: assignment and task cancelled, payment refunded, audit row, both parties notified |
+| `/payments/summary` | freelancer, admin | Q-08: released / held / refunded amounts per month (admin: one freelancer or all) |
+| `/reports/revisions` | admin | Q-07: assignments with more than two revision rounds, per category |
+
+Database rules of these tables (sql/schema.sql): one version waiting for review per assignment (partial unique index),
+`reviewed_at` set exactly when a version is reviewed, `submission_files.file_type` generated from the file name, only the
+escrow transitions none→held, held→released, held→refunded in `payment_logs`, and an append-only trigger on
+`payment_logs` (NFR-07). Uploads are stored in `uploads/submissions/<assignment_id>/` (git-ignored); seed rows have file
+metadata only, so their download links return 404.
+
+Checks (all of them leave the database unchanged):
+
+```bash
+python -m crud.eray_crud                                   # CRUD demo with constraint tests (rolled back)
+python -m tests.submission_payment_tests                   # 47 route tests through the Flask test client (rolled back)
+psql -d taskbridge -a -f tests/eray_constraint_tests.sql   # integrity-constraint tests, each inside BEGIN … ROLLBACK
+psql -d taskbridge -f sql/eray_consistency_checks.sql      # business rules over several rows/tables: every row must show 0
+```
+
