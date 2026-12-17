@@ -22,11 +22,13 @@
     <td><div class="tb-actions" style="margin:0;flex-wrap:nowrap;white-space:nowrap">
       {% if r.status == 'pending' %}
         <form method="post" action="{{ url_for('proposals.shortlist', proposal_id=r.proposal_id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="flag" value="{{ '0' if r.is_shortlisted else '1' }}">
           <button class="secondary">{{ 'Remove ★' if r.is_shortlisted else 'Shortlist ★' }}</button></form>
         {% if task.status == 'open' %}
         <form method="post" action="{{ url_for('proposals.accept', proposal_id=r.proposal_id) }}"
               onsubmit="return confirm('Accept this proposal? All other pending proposals will be rejected and the payment is held.');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button>Accept</button></form>
         {% endif %}
       {% endif %}

@@ -13,6 +13,7 @@
 
 <form method="post" enctype="multipart/form-data" class="tb-form" id="task-form"
       action="{{ url_for('tasks.edit', task_id=task.task_id) if mode == 'edit' else url_for('tasks.create') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <div class="field">
     <label class="top" for="title">Title *</label>
     <input type="text" id="title" name="title" value="{{ form.get('title', '') }}" required minlength="5" maxlength="150"
@@ -83,7 +84,7 @@
 {% if mode == 'edit' %}{% for a in attachments %}
 <form id="del-{{ a.attachment_id }}" method="post" hidden
       action="{{ url_for('tasks.delete_attachment', task_id=task.task_id, attachment_id=a.attachment_id) }}"
-      onsubmit="return confirm('Delete the attachment {{ a.file_name|tojson|forceescape }}? The file is removed permanently.');"></form>
+      onsubmit="return confirm('Delete the attachment {{ a.file_name|tojson|forceescape }}? The file is removed permanently.');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"></form>
 {% endfor %}{% endif %}
 </div>
 <script>

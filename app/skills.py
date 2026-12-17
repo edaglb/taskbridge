@@ -1,9 +1,8 @@
 from contextlib import closing
-from secrets import token_urlsafe
 
 from flask import (
     Blueprint, abort, flash, g, redirect,
-    render_template, request, session, url_for,
+    render_template, request, url_for,
 )
 from psycopg2.errors import ForeignKeyViolation, UniqueViolation
 
@@ -22,10 +21,6 @@ def catalog():
         abort(403)
 
     if request.method == "POST":
-        token = session.get("skill_csrf")
-        if not token or request.form.get("csrf_token") != token:
-            abort(400)
-
         name = request.form.get("name", "").strip()
         category_id = request.form.get("category_id", type=int)
         if not 1 <= len(name) <= 80:
@@ -45,9 +40,6 @@ def catalog():
 
         return redirect(url_for("skills.catalog"), code=303)
 
-    if "skill_csrf" not in session:
-        session["skill_csrf"] = token_urlsafe(32)
-
     with closing(get_conn()) as conn:
         skills = list_skills(conn, include_inactive=True)
 
@@ -56,5 +48,4 @@ def catalog():
         "admin_skills.html",
         skills=skills,
         categories=categories,
-        csrf_token=session["skill_csrf"],
     )

@@ -25,4 +25,6 @@ def create_app():
     app.register_blueprint(reports.bp)
     from . import skills
     app.register_blueprint(skills.bp)
+    from . import security
+    security.init_app(app)             # CSRF tokens on every POST, malformed input -> 400
     return app

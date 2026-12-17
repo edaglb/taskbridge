@@ -15,7 +15,7 @@
       {% if p.status == 'pending' %}
         <a class="tb-btn secondary" href="{{ url_for('proposals.edit_proposal', proposal_id=p.proposal_id) }}">Edit</a>
         <form method="post" action="{{ url_for('proposals.withdraw', proposal_id=p.proposal_id) }}"
-              onsubmit="return confirm('Withdraw this proposal?');"><button class="danger">Withdraw</button></form>
+              onsubmit="return confirm('Withdraw this proposal?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="danger">Withdraw</button></form>
       {% elif p.assignment_id %}
         <a class="tb-btn secondary" href="{{ url_for('proposals.dashboard') }}">Assignment #{{ p.assignment_id }}</a>
       {% endif %}

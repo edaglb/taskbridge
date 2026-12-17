@@ -13,6 +13,7 @@
     <td>
       <details><summary>Edit</summary>
         <form method="post" action="{{ url_for('proposals.portfolio_edit', item_id=i.item_id) }}" class="stack">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <label>Title<input name="title" value="{{ i.title }}" required></label>
           <label>Description<textarea name="description" rows="3">{{ i.description or '' }}</textarea></label>
           <label>Link<input name="project_url" value="{{ i.project_url or '' }}"></label>
@@ -20,13 +21,14 @@
         </form>
       </details>
       <form method="post" action="{{ url_for('proposals.portfolio_delete', item_id=i.item_id) }}"
-            onsubmit="return confirm('Delete this portfolio item?');"><button class="danger">Delete</button></form>
+            onsubmit="return confirm('Delete this portfolio item?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="danger">Delete</button></form>
     </td>
   </tr>
   {% else %}<tr><td colspan="4">No portfolio items yet.</td></tr>{% endfor %}
 </table>
 <h2>Add an item</h2>
 <form method="post" class="stack" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <label>Title<input name="title" value="{{ values.get('title', '') }}" required>
     {% if errors.title %}<span class="err">{{ errors.title }}</span>{% endif %}</label>
   <label>Description<textarea name="description" rows="3">{{ values.get('description', '') or '' }}</textarea>
