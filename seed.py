@@ -53,13 +53,20 @@ REVIEWS = {5: ["Excellent work, delivered early.", "Very professional and clear 
 LEVELS = ["beginner", "intermediate", "expert"]
 LANGS = ["Turkish", "English", "German", "French", "Spanish", "Arabic", "Russian"]
 EXT = ["pdf", "docx", "txt", "zip", "png", "jpg"]
+# extra revision rounds (Eray Akdemir): own generator, so the main random stream – and every other table – is unchanged
+xr = random.Random(30210)
+REVISION_FEEDBACK = ["Please change the header colours to match our brand.", "The logo is too small; please make it bigger.",
+                     "Some figures are missing on page 2.", "Please shorten the introduction.", "Use the newer data set, please.",
+                     "The file names do not match the brief.", "Almost done – please fix the typos in the last section."]
+VERSION_NOTES = ["First draft for your feedback.", "Revised version with the requested changes.",
+                 "Updated files as discussed.", "New version, see the changed parts in the notes."]
 
 
-def rdt(lo, hi):
+def rdt(lo, hi, rng=random):
     """random datetime between lo and hi (hi >= lo enforced)"""
     if hi < lo:
         hi = lo
-    return lo + timedelta(seconds=random.randint(0, int((hi - lo).total_seconds())))
+    return lo + timedelta(seconds=rng.randint(0, int((hi - lo).total_seconds())))
 
 
 def ins(cur, table, cols, rows):
@@ -181,22 +188,42 @@ def main():
         assigns.append((aid, p, t, a_st, started, completed_at))
         client = i["client"]
         notes.append((f, t, "proposal_accepted", "Your proposal was accepted.", rdt(started, started + timedelta(hours=2)) if started < NOW else started))
-        # submissions
+        # submissions (Eray Akdemir). The random values are drawn in the same order as in the M3 version of this
+        # script, so the data of all other tables stays the same. The versions are then put into time order (v1
+        # first, each revision is reviewed before the next version arrives, the approval completes the assignment),
+        # and the separate generator xr adds revision rounds to about 12 % of the completed assignments, so that
+        # Q-07 (more than two revision rounds) has rows on freshly seeded data.
         n_ver = {"completed": random.randint(1, 3), "submitted": random.randint(1, 2), "in_progress": random.choice([0, 0, 0, 1]), "cancelled": 0}[st]
+        drafts = []                                       # (submitted_at, feedback, review delay, notes, files)
         for v in range(1, n_ver + 1):
-            subid += 1
-            last = v == n_ver
             s_at = rdt(started + timedelta(days=1), bound)
+            last = v == n_ver
             if last and st == "completed":
-                s_st, fb, rev_at = "approved", None, min(s_at + timedelta(hours=random.randint(1, 48)), NOW)
+                fb, delay = None, timedelta(hours=random.randint(1, 48))
             elif last and st == "submitted":
-                s_st, fb, rev_at = "pending_review", None, None
+                fb, delay = None, None
             else:
-                s_st, fb, rev_at = "revision_requested", fake.sentence(nb_words=10), min(s_at + timedelta(hours=random.randint(1, 48)), NOW)
-            subs.append((subid, aid, v, fake.sentence(nb_words=8), s_st, fb, s_at, rev_at))
-            for k in range(random.randint(1, 3)):
-                ext = random.choice(EXT)
-                sfiles.append((subid, f"deliverable_v{v}_{k + 1}.{ext}", f"uploads/submissions/{subid}/deliverable_v{v}_{k + 1}.{ext}", ext, random.randint(10_000, 8_000_000), s_at))
+                fb, delay = fake.sentence(nb_words=10), timedelta(hours=random.randint(1, 48))
+            v_notes = fake.sentence(nb_words=8)
+            files = [(random.choice(EXT), random.randint(10_000, 8_000_000)) for _k in range(random.randint(1, 3))]
+            drafts.append((s_at, fb, delay, v_notes, files))
+        if st == "completed" and xr.random() < 0.12:
+            for _x in range(xr.choice([3, 3, 4]) - (n_ver - 1)):      # 3 or 4 revision rounds in total
+                drafts.insert(0, (rdt(started + timedelta(days=1), bound, xr), xr.choice(REVISION_FEEDBACK),
+                                  timedelta(hours=xr.randint(1, 48)), xr.choice(VERSION_NOTES),
+                                  [(xr.choice(EXT), xr.randint(10_000, 8_000_000)) for _k in range(xr.randint(1, 3))]))
+        times = sorted(d[0] for d in drafts)
+        for v, ((_s, fb, delay, v_notes, files), s_at) in enumerate(zip(drafts, times), 1):
+            subid += 1
+            if v == len(drafts) and st == "completed":
+                s_st, rev_at = "approved", completed_at        # approving the last version completes the assignment
+            elif v == len(drafts) and st == "submitted":
+                s_st, rev_at = "pending_review", None
+            else:                                              # reviewed before the next version was submitted
+                s_st, rev_at = "revision_requested", min(s_at + delay, times[v] if v < len(times) else NOW, NOW)
+            subs.append((subid, aid, v, v_notes, s_st, fb, s_at, rev_at))
+            for k, (ext, size) in enumerate(files, 1):
+                sfiles.append((subid, f"deliverable_v{v}_{k}.{ext}", f"uploads/submissions/{aid}/deliverable_v{v}_{k}.{ext}", size, s_at))
             notes.append((client, t, "new_submission", "A new submission is ready for your review.", s_at))
             if s_st == "revision_requested":
                 notes.append((f, t, "revision_requested", "The client requested a revision.", rev_at))
@@ -234,7 +261,7 @@ def main():
                          o_at + timedelta(days=3) if res else None))
     ins(cur, "assignments", ["assignment_id", "proposal_id", "task_id", "status", "started_at", "completed_at"], assigns)
     ins(cur, "submissions", ["submission_id", "assignment_id", "version_no", "notes", "status", "client_feedback", "submitted_at", "reviewed_at"], subs)
-    ins(cur, "submission_files", ["submission_id", "file_name", "file_path", "file_type", "file_size_bytes", "uploaded_at"], sfiles)
+    ins(cur, "submission_files", ["submission_id", "file_name", "file_path", "file_size_bytes", "uploaded_at"], sfiles)  # file_type is generated
     ins(cur, "payments", ["payment_id", "assignment_id", "amount", "status", "created_at", "updated_at"], pays)
     ins(cur, "payment_logs", ["payment_id", "old_status", "new_status", "changed_by", "changed_at", "note"], logs)
     ins(cur, "reviews", ["assignment_id", "reviewer_id", "reviewee_id", "rating", "comment", "created_at"], revs)
