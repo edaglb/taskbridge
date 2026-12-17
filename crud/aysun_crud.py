@@ -122,6 +122,41 @@ def delete_account(conn, user_id):                                              
         return deleted
 
 
+# ───────────────────────────── administration ─────────────────────────────
+def list_users(conn, q=None, role=None, status=None, limit=20, offset=0):                              # R (admin)
+    """Accounts for the admin page, with each account's task / proposal counts and open disputes."""
+    pattern = None
+    if q:
+        pattern = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+    with _cur(conn) as cur:
+        cur.execute("""
+            SELECT u.user_id, u.email, u.role, u.account_status, u.last_login_at, p.display_name,
+                   (SELECT COUNT(*) FROM tasks t WHERE t.client_id = u.user_id)          AS task_count,
+                   (SELECT COUNT(*) FROM proposals pr WHERE pr.freelancer_id = u.user_id) AS proposal_count,
+                   COUNT(*) OVER ()                                                       AS total_count
+            FROM users u
+            JOIN profiles p ON p.user_id = u.user_id
+            WHERE (%(pattern)s::text IS NULL OR p.display_name ILIKE %(pattern)s OR u.email ILIKE %(pattern)s)
+              AND (%(role)s::text IS NULL OR u.role = %(role)s)
+              AND (%(status)s::text IS NULL OR u.account_status = %(status)s)
+            ORDER BY u.user_id
+            LIMIT %(limit)s OFFSET %(offset)s""",
+            {"pattern": pattern, "role": role, "status": status, "limit": limit, "offset": offset})
+        return cur.fetchall()
+
+
+def set_account_status(conn, user_id, status):                                                         # U (admin)
+    """Suspend or reactivate a client / freelancer. Admin accounts cannot be changed here.
+    Returns True if exactly one account changed."""
+    if status not in ("active", "suspended"):
+        return False
+    with conn.cursor() as cur:
+        cur.execute("""UPDATE users SET account_status = %s
+                       WHERE user_id = %s AND role <> 'admin' AND account_status <> %s""",
+                    (status, user_id, status))
+        return cur.rowcount == 1
+
+
 # ───────────────────────────── profiles (FR-02) ─────────────────────────────
 def get_public_profile(conn, user_id):                                                                 # R (public)
     """Public profile: no e-mail, no account status (NFR-02). Suspended users are hidden."""

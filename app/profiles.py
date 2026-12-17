@@ -168,3 +168,38 @@ def detail(user_id):
         conn.close()
     return render_template("freelancer_detail.html", p=profile, rating=rating, languages=languages,
                            skills=skills, portfolio=portfolio)
+
+
+# ───────────────────────────── administration ─────────────────────────────
+@bp.route("/admin/users")
+@role_required("admin")
+def admin_users():
+    """List and search accounts; suspend or reactivate them."""
+    q = request.args.get("q", "").strip()
+    role = request.args.get("role") if request.args.get("role") in ("client", "freelancer", "admin") else None
+    status = request.args.get("status") if request.args.get("status") in ("active", "suspended") else None
+    page = max(request.args.get("page", 1, type=int), 1)
+    conn = get_conn()
+    try:
+        rows = ac.list_users(conn, q or None, role, status, PER_PAGE, (page - 1) * PER_PAGE)
+    finally:
+        conn.close()
+    total = rows[0]["total_count"] if rows else 0
+    return render_template("admin_users.html", rows=rows, total=total, page=page,
+                           has_next=page * PER_PAGE < total, q=q, role=role, status=status)
+
+
+@bp.route("/admin/users/<int:user_id>/status", methods=["POST"])
+@role_required("admin")
+def admin_set_status(user_id):
+    status = request.form.get("status")
+    if status not in ("active", "suspended"):
+        abort(400)
+    with transaction() as conn:
+        changed = ac.set_account_status(conn, user_id, status)
+    if changed:
+        flash("Account suspended." if status == "suspended" else "Account reactivated.")
+    else:
+        flash("This account cannot be changed.", "error")
+    return redirect(url_for("profiles.admin_users", q=request.form.get("q") or None,
+                            page=request.form.get("page", type=int)))

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Users – TaskBridge{% endblock %}
+{% block content %}
+<h1>User accounts</h1>
+<form class="filters" method="get">
+  <input name="q" placeholder="Name or e-mail" value="{{ q }}">
+  <select name="role"><option value="">Any role</option>{% for r in ['client', 'freelancer', 'admin'] %}<option {% if role == r %}selected{% endif %}>{{ r }}</option>{% endfor %}</select>
+  <select name="status"><option value="">Any status</option>{% for s in ['active', 'suspended'] %}<option {% if status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+  <button>Search</button>
+</form>
+<p>{{ total }} account(s)</p>
+<table>
+  <tr><th>ID</th><th>Name</th><th>E-mail</th><th>Role</th><th>Tasks</th><th>Proposals</th><th>Status</th><th></th></tr>
+  {% for u in rows %}
+  <tr><td>{{ u.user_id }}</td><td>{{ u.display_name }}</td><td>{{ u.email }}</td><td>{{ u.role }}</td>
+    <td>{{ u.task_count }}</td><td>{{ u.proposal_count }}</td><td><span class="pill">{{ u.account_status }}</span></td>
+    <td>{% if u.role != 'admin' %}
+      <form method="post" action="{{ url_for('profiles.admin_set_status', user_id=u.user_id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="q" value="{{ q }}"><input type="hidden" name="page" value="{{ page }}">
+        <input type="hidden" name="status" value="{{ 'active' if u.account_status == 'suspended' else 'suspended' }}">
+        <button>{{ 'Reactivate' if u.account_status == 'suspended' else 'Suspend' }}</button>
+      </form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="8">No account matches.</td></tr>{% endfor %}
+</table>
+<p>
+  {% if page > 1 %}<a href="{{ url_for('profiles.admin_users', q=q or none, role=role, status=status, page=page-1) }}">← Previous</a>{% endif %}
+  Page {{ page }}
+  {% if has_next %}<a href="{{ url_for('profiles.admin_users', q=q or none, role=role, status=status, page=page+1) }}">Next →</a>{% endif %}
+</p>
+{% endblock %}
