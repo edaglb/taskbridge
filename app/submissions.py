@@ -2,7 +2,9 @@
 
 Routes only validate input and call crud/eray_crud.py (raw, parameterised SQL, NFR-10). Every write runs in one
 transaction (app.auth.transaction), so approving a version, completing the assignment and the task, releasing the
-payment and writing its audit row (NFR-07) succeed or fail together. Deliverable files are stored under
+payment and writing its audit row (NFR-07) succeed or fail together. The notification for the other party
+(new_submission, revision_requested, payment_update – FR-14) is written in the same transaction, so it exists exactly
+when the event it describes was saved. Deliverable files are stored under
 uploads/submissions/<assignment_id>/ with a random unique name; if the database part fails, the files written to
 disk are removed again. Access: guest → 401, wrong role → 403, not a party of the assignment → 403, unknown → 404.
 """
@@ -12,6 +14,7 @@ from pathlib import Path
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, send_file, url_for
 
 from crud import eray_crud as ec
+from crud.yasar_crud import create_notification
 
 from .auth import login_required, role_required, transaction
 from .db import get_conn, query_one
@@ -68,6 +71,13 @@ def _check_uploads(files):
     return checked, None
 
 
+def _notify(conn, assignment_id, recipient, kind, text):
+    """Notification for the client or the freelancer of an assignment, inside the caller's transaction."""
+    parties = ec.get_assignment_parties(conn, assignment_id)
+    user_id = parties["client_id"] if recipient == "client" else parties["freelancer_id"]
+    create_notification(conn, user_id, kind, f"{text} – {parties['title']}"[:255], parties["task_id"])
+
+
 def _disk_path(file_path):
     """Absolute path of a stored file, only if it lies inside uploads/submissions/."""
     path = (PROJECT_ROOT / file_path).resolve()
@@ -118,8 +128,10 @@ def submit(assignment_id):
         files.append({"file_name": name, "file_path": f"uploads/submissions/{assignment_id}/{stored}",
                       "file_size_bytes": size})
     try:
-        with transaction() as conn:          # submission + files + task status in one transaction
+        with transaction() as conn:          # submission + files + task status + notification in one transaction
             submission_id = ec.create_submission(conn, g.user["user_id"], assignment_id, notes or None, files)
+            if submission_id is not None:
+                _notify(conn, assignment_id, "client", "new_submission", "A new version is ready for your review")
     except ValueError as e:                  # pending version exists / invalid file (rolled back)
         submission_id, error = None, str(e)
     except Exception:
@@ -153,6 +165,8 @@ def request_revision(submission_id):
     else:
         with transaction() as conn:
             ok = ec.request_revision(conn, g.user["user_id"], submission_id, feedback)
+            if ok:
+                _notify(conn, assignment_id, "freelancer", "revision_requested", "The client requested a revision")
         flash("Revision requested." if ok else "Only the client can review a version that is pending review.",
               "message" if ok else "error")
     return redirect(url_for("submissions.assignment_submissions", assignment_id=assignment_id))
@@ -167,6 +181,9 @@ def approve(submission_id):
     try:
         with transaction() as conn:
             payment_id = ec.approve_submission(conn, g.user["user_id"], submission_id)
+            if payment_id is not None:
+                _notify(conn, assignment_id, "freelancer", "payment_update",
+                        "Your work was approved and the payment was released to you")
     except RuntimeError as e:                # no held payment → whole transaction rolled back
         flash(f"Approval cancelled: {e}.", "error")
     else:
@@ -192,7 +209,8 @@ def delete_file(file_id):
             path.unlink(missing_ok=True)
         flash(f"{f['file_name']} was removed.")
     else:
-        flash("Files can only be removed while the version is pending review.", "error")
+        flash("Files can only be removed while the version is pending review, and a version keeps at least one file.",
+              "error")
     return redirect(url_for("submissions.assignment_submissions", assignment_id=f["assignment_id"]))
 
 
@@ -221,16 +239,26 @@ def payments():
 @bp.route("/payments/<int:assignment_id>/refund", methods=["POST"])
 @role_required("admin")
 def refund(assignment_id):
-    """Admin refunds a held payment (e.g. after a dispute); the change is logged in the same transaction."""
+    """Admin refunds the held payment of an active assignment: assignment and task are cancelled, the payment is
+    refunded and logged, and both parties are notified – all in one transaction."""
     note = request.form.get("note", "").strip()
     if not 5 <= len(note) <= 255:
         flash("Write a reason of 5–255 characters for the refund.", "error")
     else:
-        with transaction() as conn:
-            payment_id = ec.refund_payment(conn, g.user["user_id"], assignment_id, note)
-        flash(f"Payment {payment_id} was refunded and logged." if payment_id else "Only a held payment can be refunded.",
-              "message" if payment_id else "error")
-    return redirect(request.referrer or url_for("submissions.payments"))
+        try:
+            with transaction() as conn:
+                payment_id = ec.refund_payment(conn, g.user["user_id"], assignment_id, note)
+                if payment_id is not None:
+                    for party in ("client", "freelancer"):
+                        _notify(conn, assignment_id, party, "payment_update",
+                                "The payment was refunded and the assignment was cancelled by an administrator")
+        except RuntimeError as e:            # active assignment without a held payment → nothing is saved
+            flash(f"Refund cancelled: {e}.", "error")
+        else:
+            flash(f"Payment {payment_id} was refunded and logged; the assignment and the task were cancelled."
+                  if payment_id else "Only the held payment of an active assignment can be refunded.",
+                  "message" if payment_id else "error")
+    return redirect(url_for("submissions.payments"))
 
 
 @bp.route("/payments/summary")

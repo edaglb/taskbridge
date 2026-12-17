@@ -163,16 +163,22 @@ CREATE TABLE submissions (
     submitted_at    TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
     reviewed_at     TIMESTAMP,
     UNIQUE (assignment_id, version_no),
-    CHECK (status <> 'revision_requested' OR client_feedback IS NOT NULL)
+    CHECK (status <> 'revision_requested' OR client_feedback IS NOT NULL),
+    CONSTRAINT submissions_review_state_check CHECK ((status = 'pending_review') = (reviewed_at IS NULL)),
+    CONSTRAINT submissions_review_time_check  CHECK (reviewed_at IS NULL OR reviewed_at >= submitted_at)
 );
 
 -- 14. submission_files (Eray)
+-- file_type is derived from the extension of file_name by PostgreSQL itself (stored generated column), so it can
+-- never disagree with the file name; the CHECK on it enforces the allowed types of NFR-08.
 CREATE TABLE submission_files (
     file_id         SERIAL       PRIMARY KEY,
     submission_id   INTEGER      NOT NULL REFERENCES submissions(submission_id) ON DELETE CASCADE,
     file_name       VARCHAR(255) NOT NULL,
     file_path       VARCHAR(500) NOT NULL UNIQUE,
-    file_type       VARCHAR(10)  NOT NULL CHECK (file_type IN ('pdf','docx','txt','zip','png','jpg')),
+    file_type       VARCHAR(10)  NOT NULL
+                    GENERATED ALWAYS AS (lower(substring(file_name FROM '\.([^.]+)$'))::VARCHAR(10)) STORED
+                    CHECK (file_type IN ('pdf','docx','txt','zip','png','jpg')),
     file_size_bytes INTEGER      NOT NULL CHECK (file_size_bytes BETWEEN 1 AND 10485760),
     uploaded_at     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
@@ -181,13 +187,15 @@ CREATE TABLE submission_files (
 CREATE TABLE payments (
     payment_id    SERIAL        PRIMARY KEY,
     assignment_id INTEGER       NOT NULL UNIQUE REFERENCES assignments(assignment_id) ON DELETE RESTRICT,
-    amount        NUMERIC(10,2) NOT NULL CHECK (amount > 0),        -- copied from accepted proposal price
+    amount        NUMERIC(10,2) NOT NULL CHECK (amount > 0),        -- escrow amount fixed at acceptance (= accepted price)
     status        VARCHAR(20)   NOT NULL DEFAULT 'held' CHECK (status IN ('held','released','refunded')),
     created_at    TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at    TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP
+    updated_at    TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT payments_time_check CHECK (updated_at >= created_at)
 );
 
 -- 16. payment_logs (Eray) – audit log (NFR-07)
+-- Allowed transitions of the simulated escrow: (none) → held, held → released, held → refunded.
 CREATE TABLE payment_logs (
     log_id     SERIAL       PRIMARY KEY,
     payment_id INTEGER      NOT NULL REFERENCES payments(payment_id) ON DELETE RESTRICT,
@@ -195,8 +203,21 @@ CREATE TABLE payment_logs (
     new_status VARCHAR(20)  NOT NULL CHECK (new_status IN ('held','released','refunded')),
     changed_by INTEGER      NOT NULL REFERENCES users(user_id) ON DELETE RESTRICT,
     changed_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    note       VARCHAR(255)
+    note       VARCHAR(255),
+    CONSTRAINT payment_logs_transition_check CHECK (
+        (old_status IS NULL AND new_status = 'held')
+        OR (old_status = 'held' AND new_status IN ('released','refunded')))
 );
+
+-- The audit log is append-only (NFR-07): a written row can never be changed or removed.
+CREATE OR REPLACE FUNCTION payment_logs_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    RAISE EXCEPTION 'payment_logs is an append-only audit log (NFR-07): % is not allowed', TG_OP
+        USING ERRCODE = 'restrict_violation';
+END;
+$$;
+CREATE TRIGGER trg_payment_logs_append_only BEFORE UPDATE OR DELETE ON payment_logs
+    FOR EACH ROW EXECUTE FUNCTION payment_logs_append_only();
 
 -- 18. reviews (Yaşar Yiğit Gelir)
 CREATE TABLE reviews (
@@ -264,3 +285,12 @@ CREATE INDEX ix_messages_sender             ON messages (sender_id);
 CREATE INDEX ix_payment_logs_changed_by     ON payment_logs (changed_by);
 CREATE INDEX ix_reviews_reviewer            ON reviews (reviewer_id);
 CREATE INDEX ix_notifications_task          ON notifications (task_id);
+
+-- Eray Akdemir – at most one version waiting for the client's review per assignment. create_submission already locks
+-- the assignment row and refuses a second pending version; this partial unique index is the database guarantee.
+CREATE UNIQUE INDEX ux_submissions_one_pending ON submissions (assignment_id) WHERE status = 'pending_review';
+-- Each payment has exactly one opening audit row (none -> held) and at most one closing row (held -> released or
+-- held -> refunded), so (payment_id, new_status) is a candidate key of payment_logs and a payment cannot be both
+-- released and refunded.
+CREATE UNIQUE INDEX ux_payment_logs_one_opening ON payment_logs (payment_id) WHERE old_status IS NULL;
+CREATE UNIQUE INDEX ux_payment_logs_one_closing ON payment_logs (payment_id) WHERE old_status IS NOT NULL;
