@@ -39,10 +39,11 @@
    nav wraps between links instead. This rule is not scoped to .tb-tasks: it applies to the nav on every page. */
 nav a { display: inline-block; }
 
-/* Narrow screens, every page except the task pages: a wide table scrolls inside its own box instead of the whole page
-   scrolling sideways. The .tb-tasks pages turn their tables into cards instead (see the media query at the end). */
+/* Narrow screens, every page: a wide table scrolls inside its own box instead of the whole page scrolling sideways.
+   Only the card tables of the task pages (class tb-cards: /tasks, /my-tasks, /admin/categories) are left out; they
+   become cards instead (see the media query at the end). */
 @media (max-width: 600px) {
-  table:not(.tb-tasks table) { display: block; max-width: 100%; overflow-x: auto; }
+  table:not(.tb-cards) { display: block; max-width: 100%; overflow-x: auto; }
 }
 
 /* admin categories (FR-15) */
