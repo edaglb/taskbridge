@@ -1,5 +1,5 @@
 /* Task pages (Salih Hafızoğlu – FR-04, FR-05, FR-06, NFR-04: usable from 360 px to 1920 px).
-   Every rule is scoped to .tb-tasks, so the pages of the other members are not affected. */
+   Every rule is scoped to .tb-tasks, so the pages of the other members are not affected – except the nav rule below. */
 .tb-tasks { overflow-wrap: anywhere; clear: both; }   /* clear: the user box in the nav floats right */
 .tb-tasks *, .tb-tasks *::before, .tb-tasks *::after { box-sizing: border-box; }
 .tb-tasks h1 { margin: 8px 0 4px; font-size: 1.6rem; }
@@ -35,13 +35,14 @@
 }
 
 /* The shared nav (base.html) has no spaces between its links, so a narrow screen could not wrap it and the page
-   scrolled sideways (1 px for clients at 360 px, much more for admins). On the task and admin-category pages each
-   link becomes one unbreakable box, so the nav wraps between links instead. */
-body:has(.tb-tasks) nav a { display: inline-block; }
+   scrolled sideways (1 px for clients at 360 px, much more for admins). Each link becomes one unbreakable box, so the
+   nav wraps between links instead. This rule is not scoped to .tb-tasks: it applies to the nav on every page. */
+nav a { display: inline-block; }
 
 /* admin categories (FR-15) */
 .tb-tasks table.tb-cat-table input[type=text] { width: 100%; min-width: 8rem; padding: 5px; font: inherit; }
 .tb-tasks table.tb-cat-table .tb-actions { margin: 0; flex-wrap: nowrap; }
+.tb-tasks table.tb-cat-table button { white-space: nowrap; }
 .tb-tasks form.tb-cat-new { max-width: 640px; }
 .tb-tasks form.tb-cat-new input[type=text] { display: block; width: 100%; padding: 7px; font: inherit; }
 .tb-tasks .tb-moderation { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
