@@ -69,10 +69,14 @@ queries: `sql/queries/salih_q03_q04.sql`; styles: `app/static/tasks.css` (all ru
 | `/tasks/<id>/edit` | owner, open task | `update_task` + `replace_task_skills` + new attachments in one transaction; attachments can be deleted |
 | `/tasks/<id>/delete` (POST) | owner, open task | `delete_task`: no proposals → DELETE (files removed too); otherwise status `cancelled`, pending proposals `rejected` |
 | `/my-tasks` | client | Q-04 (a) tasks and budget per status, (b) open tasks without proposals for more than 7 days, task list with status filter |
+| `/admin/categories` | admin | FR-15: list (also inactive, with task and skill counts), create, rename / activate–deactivate; delete only if no task or skill uses it, otherwise deactivate |
+| `/tasks/<id>/moderate` (POST) | admin | FR-15: `set_task_removed` – **Remove** / **Restore** button on the task page; a removed task is 404 for everyone else and hidden from `/tasks` and `/my-tasks` |
 
 Uploads are stored in `uploads/tasks/` (git-ignored) under a random name; only pdf, docx, txt, zip, png, jpg up to 10 MB
 (at most 5 per task), checked on the server. Seed rows have attachment metadata only, so their download links return 404.
 `python -m crud.salih_crud --m3` runs a rolled-back demo of the Milestone 3 functions.
+`python -m tests.task_route_tests` tests these pages through the Flask test client (access rules, post/edit/delete, uploads,
+categories, moderation); everything is rolled back.
 
 ## Proposals, dashboard, portfolio and disputes (Edagül Beğre – FR-02 portfolio, FR-07, FR-08, FR-09, FR-15 disputes)
 

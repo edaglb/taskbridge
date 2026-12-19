@@ -32,9 +32,9 @@
 {% for w in warnings %}<p class="flash error">{{ w }}</p>{% endfor %}
 <p class="tb-muted"><b>{{ total }}</b> task{{ '' if total == 1 else 's' }} found{% if total %} · page {{ page }} of {{ pages }} · 20 per page{% endif %}</p>
 <table class="tb-cards">
-  <tr class="head"><th>Title</th><th>Category</th><th class="num">Budget</th><th>Deadline</th><th>Status</th><th class="num">Proposals</th><th class="num">Avg. offer</th><th>Client</th></tr>
+  <tr class="head"><th>Title</th><th class="cat">Category</th><th class="num">Budget</th><th>Deadline</th><th>Status</th><th class="num">Proposals</th><th class="num">Avg. offer</th><th>Client</th></tr>
   {% for t in tasks %}
-  <tr><td data-label="Task"><a href="{{ url_for('main.task_detail', task_id=t.task_id) }}">{{ t.title }}</a></td><td data-label="Category">{{ t.category }}</td>
+  <tr><td data-label="Task"><a href="{{ url_for('main.task_detail', task_id=t.task_id) }}">{{ t.title }}</a></td><td class="cat" data-label="Category">{{ t.category }}</td>
       <td class="num" data-label="Budget">{{ t.budget }}</td><td class="date" data-label="Deadline">{{ t.deadline }}</td>
       <td data-label="Status"><span class="st st-{{ t.status }}">{{ t.status }}</span></td>
       <td class="num" data-label="Proposals">{{ t.proposal_count }}</td><td class="num" data-label="Avg. offer">{{ t.avg_proposed_price or '–' }}</td>
