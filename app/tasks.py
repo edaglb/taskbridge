@@ -1,4 +1,5 @@
-"""Post, edit, cancel/delete tasks, attachments and the client's task overview (Salih Hafızoğlu – FR-04, FR-06).
+"""Post, edit, cancel/delete tasks, attachments and the client's task overview (Salih Hafızoğlu – FR-04, FR-06),
+plus the admin pages for categories and task moderation (FR-15).
 
 Routes only validate input and call crud/salih_crud.py (raw, parameterised SQL, NFR-09/NFR-10). Every write runs in one
 transaction (app.auth.transaction). Uploaded files are stored under uploads/tasks/ with a random unique name; if the
@@ -15,6 +16,7 @@ from pathlib import Path
 
 import psycopg2
 from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, send_file, url_for
+from psycopg2.errors import UniqueViolation
 
 from crud import salih_crud as sc
 from crud.yasar_crud import list_skills
@@ -217,6 +219,9 @@ def edit(task_id):
     if task["status"] != "open":
         flash(f"Only open tasks can be edited; this task is {task['status']}.", "error")
         return redirect(url_for("main.task_detail", task_id=task_id))
+    # a category deactivated by an admin stays selectable for the task that already uses it (not offered to others)
+    if not task["category_active"]:
+        categories = categories + [{"category_id": task["category_id"], "name": f"{task['category']} (inactive)"}]
     # keep skills that are linked already (even if an admin deactivated them) in the choice list
     known = {s["skill_id"] for s in skills}
     skills = skills + [s for s in current_skills if s["skill_id"] not in known]
@@ -334,3 +339,109 @@ def my_tasks():
         rows = sc.list_tasks_for_client(conn, uid, status or None)
     return render_template("my_tasks.html", summary=summary, waiting=waiting, rows=rows, status=status,
                            statuses=sc.TASK_STATUSES)
+
+
+# ───────────────────────────── FR-15: admin category management ─────────────────────────────
+def _validate_category(form):
+    """Name required, 1–80 characters (VARCHAR(80) UNIQUE); description optional. Returns (values, errors)."""
+    v = {"name": form.get("name", "").strip(), "description": form.get("description", "").strip() or None}
+    errors = {}
+    if not 1 <= len(v["name"]) <= 80:
+        errors["name"] = "Category name is required (at most 80 characters)."
+    if v["description"] and len(v["description"]) > 1000:
+        errors["description"] = "Description must be at most 1000 characters."
+    return v, errors
+
+
+def _render_categories(errors=None, form=None, edit_id=None):
+    """The admin page; errors belong to the create form (edit_id None) or to the row of category edit_id."""
+    with read_conn() as conn:
+        categories = sc.list_categories(conn, include_inactive=True)
+    errors = errors or {}
+    return render_template("admin_categories.html", categories=categories, errors=errors, form=form or {},
+                           edit_id=edit_id), (400 if errors else 200)
+
+
+def _find_category(category_id):
+    with read_conn() as conn:
+        found = [c for c in sc.list_categories(conn, include_inactive=True) if c["category_id"] == category_id]
+    if not found:
+        abort(404)
+    return found[0]
+
+
+@bp.route("/admin/categories", methods=["GET", "POST"])
+@role_required("admin")
+def admin_categories():
+    if request.method == "GET":
+        return _render_categories()
+    values, errors = _validate_category(request.form)
+    if not errors:
+        try:
+            with transaction() as conn:
+                category_id = sc.create_category(conn, g.user["user_id"], values["name"], values["description"])
+        except UniqueViolation:
+            errors["name"] = f"A category named “{values['name']}” already exists."
+        else:
+            if category_id is None:
+                abort(403)
+            flash(f"Category “{values['name']}” created.")
+            return redirect(url_for("tasks.admin_categories"), code=303)
+    flash("Please correct the marked fields.", "error")
+    return _render_categories(errors, request.form)
+
+
+@bp.route("/admin/categories/<int:category_id>/edit", methods=["POST"])
+@role_required("admin")
+def admin_edit_category(category_id):
+    _find_category(category_id)
+    values, errors = _validate_category(request.form)
+    is_active = request.form.get("is_active") == "1"
+    if not errors:
+        try:
+            with transaction() as conn:
+                n = sc.update_category(conn, category_id, g.user["user_id"], values["name"], values["description"],
+                                       is_active)
+        except UniqueViolation:
+            errors["name"] = f"A category named “{values['name']}” already exists."
+        else:
+            if n != 1:
+                abort(404)
+            flash(f"Category “{values['name']}” saved ({'active' if is_active else 'inactive'}).")
+            return redirect(url_for("tasks.admin_categories"), code=303)
+    flash("Please correct the marked fields.", "error")
+    return _render_categories(errors, request.form, edit_id=category_id)
+
+
+@bp.route("/admin/categories/<int:category_id>/delete", methods=["POST"])
+@role_required("admin")
+def admin_delete_category(category_id):
+    category = _find_category(category_id)
+    with transaction() as conn:          # DELETE if unused, otherwise is_active = FALSE (M2 CRUD plan)
+        result = sc.delete_category(conn, category_id, g.user["user_id"])
+    if result == "deleted":
+        flash(f"Category “{category['name']}” deleted (no task or skill used it).")
+    elif result == "deactivated":
+        flash(f"Category “{category['name']}” is used by {category['task_count']} task(s) and "
+              f"{category['skill_count']} skill(s), so it was deactivated instead of deleted.")
+    else:
+        abort(404)
+    return redirect(url_for("tasks.admin_categories"), code=303)
+
+
+# ───────────────────────────── FR-15: admin removes / restores a task ─────────────────────────────
+@bp.route("/tasks/<int:task_id>/moderate", methods=["POST"])
+@role_required("admin")
+def moderate(task_id):
+    action = request.form.get("action")
+    if action not in ("remove", "restore"):
+        abort(400, description="Unknown moderation action.")
+    with transaction() as conn:
+        changed = sc.set_task_removed(conn, task_id, g.user["user_id"], action == "remove")
+    if not changed:
+        abort(404)
+    if action == "remove":
+        flash("Task removed: it is hidden from search, the client's overview and the task page.")
+    else:
+        flash("Task restored: it is visible again.")
+    return redirect(url_for("main.task_detail", task_id=task_id))

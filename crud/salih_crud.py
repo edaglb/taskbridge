@@ -38,6 +38,10 @@ def _cur(conn):
     return conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
 
 
+# SQL condition used by every admin-only write: the acting user must be an active admin.
+ACTIVE_ADMIN = "EXISTS (SELECT 1 FROM users WHERE user_id = %s AND role = 'admin' AND account_status = 'active')"
+
+
 def _load_queries():
     """Read the named queries (-- name: xxx) from sql/queries/salih_q03_q04.sql."""
     queries, name, lines = {}, None, []
@@ -60,18 +64,20 @@ QUERIES = _load_queries()
 def create_category(conn, admin_id, name, description=None):                                               # C
     with _cur(conn) as cur:
         cur.execute(
-            """INSERT INTO categories (name, description)
-               SELECT %s, %s WHERE EXISTS (SELECT 1 FROM users WHERE user_id = %s AND role = 'admin')
+            f"""INSERT INTO categories (name, description)
+               SELECT %s, %s WHERE {ACTIVE_ADMIN}
                RETURNING category_id""",
             (name, description, admin_id))
         row = cur.fetchone()
-        return row["category_id"] if row else None      # None → user is not an admin
+        return row["category_id"] if row else None      # None → user is not an active admin
 
 
 def list_categories(conn, include_inactive=False):                                                        # R
+    """Categories with the number of tasks and skills that use them (admin page shows inactive ones too)."""
     with _cur(conn) as cur:
         cur.execute(
-            """SELECT c.category_id, c.name, c.description, c.is_active, COUNT(t.task_id) AS task_count
+            """SELECT c.category_id, c.name, c.description, c.is_active, COUNT(t.task_id) AS task_count,
+                      (SELECT COUNT(*) FROM skills s WHERE s.category_id = c.category_id) AS skill_count
                FROM categories c LEFT JOIN tasks t ON t.category_id = c.category_id
                WHERE c.is_active OR %s
                GROUP BY c.category_id ORDER BY c.name""", (include_inactive,))
@@ -81,20 +87,22 @@ def list_categories(conn, include_inactive=False):                              
 def update_category(conn, category_id, admin_id, name, description, is_active=True):                     # U
     with conn.cursor() as cur:
         cur.execute("UPDATE categories SET name = %s, description = %s, is_active = %s WHERE category_id = %s "
-                    "AND EXISTS (SELECT 1 FROM users WHERE user_id = %s AND role = 'admin')",
+                    f"AND {ACTIVE_ADMIN}",
                     (name, description, is_active, category_id, admin_id))
-        return cur.rowcount                              # 1 = updated, 0 = not an admin / not found
+        return cur.rowcount                              # 1 = updated, 0 = not an active admin / not found
 
 
 def delete_category(conn, category_id, admin_id):                                                         # D (or deactivate)
-    """M2 plan: DELETE only if no task uses the category (tasks → categories is RESTRICT), otherwise is_active = FALSE.
-    Returns 'deleted', 'deactivated' or None (not an admin / not found)."""
+    """M2 plan: DELETE only if the category is unused, otherwise is_active = FALSE. Unused = no task (tasks →
+    categories is RESTRICT) and no skill (skills → categories is SET NULL, so a DELETE would silently detach them).
+    Returns 'deleted', 'deactivated' or None (not an active admin / not found)."""
     with conn.cursor() as cur:
-        cur.execute("SELECT 1 FROM users WHERE user_id = %s AND role = 'admin'", (admin_id,))
+        cur.execute(f"SELECT 1 WHERE {ACTIVE_ADMIN}", (admin_id,))
         if cur.fetchone() is None:
             return None
         cur.execute("DELETE FROM categories c WHERE c.category_id = %s "
-                    "AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.category_id = c.category_id)", (category_id,))
+                    "AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.category_id = c.category_id) "
+                    "AND NOT EXISTS (SELECT 1 FROM skills s WHERE s.category_id = c.category_id)", (category_id,))
         if cur.rowcount:
             return "deleted"
         cur.execute("UPDATE categories SET is_active = FALSE WHERE category_id = %s", (category_id,))
@@ -247,17 +255,28 @@ def list_active_categories(conn):                                               
         return cur.fetchall()
 
 
-def get_task_full(conn, task_id):                                                                         # R
-    """Task detail page: every column plus category, client name and number of proposals. Removed tasks → None."""
+def get_task_full(conn, task_id, include_removed=False):                                                  # R
+    """Task detail page: every column plus category, client name and number of proposals.
+    Removed tasks → None, unless include_removed (only for admins, FR-15 moderation)."""
     with _cur(conn) as cur:
         cur.execute(
-            """SELECT t.*, c.name AS category, p.display_name AS client,
+            """SELECT t.*, c.name AS category, c.is_active AS category_active, p.display_name AS client,
                       (SELECT COUNT(*) FROM proposals pr WHERE pr.task_id = t.task_id) AS proposal_count
                FROM tasks t
                JOIN categories c ON c.category_id = t.category_id
                JOIN profiles   p ON p.user_id     = t.client_id
-               WHERE t.task_id = %s AND NOT t.is_removed""", (task_id,))
+               WHERE t.task_id = %s AND (NOT t.is_removed OR %s)""", (task_id, include_removed))
         return cur.fetchone()
+
+
+def set_task_removed(conn, task_id, admin_id, removed):                                                   # U (FR-15)
+    """Admin moderation (M2: 'Remove inappropriate content – UPDATE is_removed'). Removed tasks are hidden from
+    search (Q-03), the client's overview (Q-04) and the detail page; restore makes them visible again.
+    Returns True if the task was changed, False if it does not exist or the user is not an active admin."""
+    with conn.cursor() as cur:
+        cur.execute(f"UPDATE tasks SET is_removed = %s, updated_at = NOW() WHERE task_id = %s AND {ACTIVE_ADMIN}",
+                    (bool(removed), task_id, admin_id))
+        return cur.rowcount == 1
 
 
 def get_task_attachment(conn, attachment_id):                                                             # R
