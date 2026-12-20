@@ -96,7 +96,7 @@ def task_detail(task_id):
     Task, skills and attachments come from crud/salih_crud.py (Salih Hafızoğlu)."""
     conn = get_conn()
     try:
-        task = sc.get_task_full(conn, task_id)
+        task = sc.get_task_full(conn, task_id, include_removed=g.user is not None and g.user["role"] == "admin")
         if task is None:
             abort(404)
         skills = sc.list_task_skills(conn, task_id)

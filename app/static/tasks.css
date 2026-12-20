@@ -1,5 +1,5 @@
 /* Task pages (Salih Hafızoğlu – FR-04, FR-05, FR-06, NFR-04: usable from 360 px to 1920 px).
-   Every rule is scoped to .tb-tasks, so the pages of the other members are not affected. */
+   Every rule is scoped to .tb-tasks, so the pages of the other members are not affected – except the nav rule below. */
 .tb-tasks { overflow-wrap: anywhere; clear: both; }   /* clear: the user box in the nav floats right */
 .tb-tasks *, .tb-tasks *::before, .tb-tasks *::after { box-sizing: border-box; }
 .tb-tasks h1 { margin: 8px 0 4px; font-size: 1.6rem; }
@@ -29,6 +29,32 @@
 .tb-tasks table { width: 100%; border-collapse: collapse; }
 .tb-tasks td.num, .tb-tasks th.num { text-align: right; white-space: nowrap; }
 .tb-tasks td.date { white-space: nowrap; overflow-wrap: normal; }
+.tb-tasks th.cat, .tb-tasks td.cat { overflow-wrap: normal; }       /* never "Programmin|g" */
+@media (min-width: 1024px) {     /* desktop: "Editing & Writing" fits on one line; tablets keep room for the title */
+  .tb-tasks th.cat, .tb-tasks td.cat { min-width: 9.5rem; }
+}
+
+/* The shared nav (base.html) has no spaces between its links, so a narrow screen could not wrap it and the page
+   scrolled sideways (1 px for clients at 360 px, much more for admins). Each link becomes one unbreakable box, so the
+   nav wraps between links instead. This rule is not scoped to .tb-tasks: it applies to the nav on every page. */
+nav a { display: inline-block; }
+
+/* Narrow screens, every page: a wide table scrolls inside its own box instead of the whole page scrolling sideways.
+   Only the card tables of the task pages (class tb-cards: /tasks, /my-tasks, /admin/categories) are left out; they
+   become cards instead (see the media query at the end). */
+@media (max-width: 600px) {
+  table:not(.tb-cards) { display: block; max-width: 100%; overflow-x: auto; }
+}
+
+/* admin categories (FR-15) */
+.tb-tasks table.tb-cat-table input[type=text] { width: 100%; min-width: 8rem; padding: 5px; font: inherit; }
+.tb-tasks table.tb-cat-table .tb-actions { margin: 0; flex-wrap: nowrap; }
+.tb-tasks table.tb-cat-table button { white-space: nowrap; }
+.tb-tasks form.tb-cat-new { max-width: 640px; }
+.tb-tasks form.tb-cat-new input[type=text] { display: block; width: 100%; padding: 7px; font: inherit; }
+.tb-tasks .tb-moderation { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.tb-tasks .tb-moderation form { margin: 0; }
+.tb-tasks .tb-moderation.removed { background: #fdecec; color: #a61b1b; }
 .tb-tasks .tb-pager { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 14px 0; }
 
 /* status summary cards (Q-04 a) */
@@ -61,7 +87,8 @@
   .tb-tasks table.tb-cards, .tb-tasks table.tb-cards tbody, .tb-tasks table.tb-cards tr, .tb-tasks table.tb-cards td { display: block; width: 100%; }
   .tb-tasks table.tb-cards tr.head { display: none; }
   .tb-tasks table.tb-cards tr { border: 1px solid #d9dee3; border-radius: 8px; margin-bottom: 10px; padding: 6px 4px; }
-  .tb-tasks table.tb-cards td { border: 0; padding: 3px 8px; text-align: left; white-space: normal; }
+  .tb-tasks table.tb-cards td { border: 0; padding: 3px 8px; text-align: left; white-space: normal; min-width: 0; }
+  .tb-tasks table.tb-cat-table .tb-actions { flex-wrap: wrap; }
   .tb-tasks table.tb-cards td[data-label]::before { content: attr(data-label) ": "; font-weight: 600; color: #3e4c59; }
   .tb-tasks table:not(.tb-cards) { font-size: .85em; }
   .tb-tasks table:not(.tb-cards) th, .tb-tasks table:not(.tb-cards) td { padding: 4px; }

@@ -5,6 +5,20 @@
 <h1>{{ task.title }}</h1>
 <p><span class="pill st st-{{ task.status }}">{{ task.status }}</span> {{ task.category }} · Budget {{ task.budget }} · Deadline {{ task.deadline }} · Client {{ task.client }}</p>
 <p class="tb-muted">Posted {{ task.created_at.strftime('%Y-%m-%d') }}{% if task.updated_at and task.updated_at > task.created_at %} · last edited {{ task.updated_at.strftime('%Y-%m-%d') }}{% endif %}</p>
+{% if g.user and g.user.role == 'admin' %}
+<div class="tb-notice tb-moderation {{ 'removed' if task.is_removed }}">
+  {% if task.is_removed %}
+  <b>Removed by an administrator.</b> Only admins can see this task; it is hidden from search, the client's task list and the task page.
+  {% else %}
+  <b>Moderation:</b> remove this task if it is inappropriate. It is hidden, not deleted, and can be restored.
+  {% endif %}
+  <form method="post" action="{{ url_for('tasks.moderate', task_id=task.task_id) }}"
+        {% if not task.is_removed %}onsubmit="return confirm('Remove this task? It will be hidden from everyone except admins.');"{% endif %}>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="{{ 'restore' if task.is_removed else 'remove' }}">
+    <button class="{{ 'secondary' if task.is_removed else 'danger' }}">{{ 'Restore task' if task.is_removed else 'Remove task' }}</button></form>
+</div>
+{% endif %}
 {% if g.user and g.user.user_id == task.client_id and task.status == 'open' %}
 <div class="tb-actions">
   <a class="tb-btn" href="{{ url_for('tasks.edit', task_id=task.task_id) }}">Edit task</a>

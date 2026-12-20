@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Categories – TaskBridge{% endblock %}
+{% block content %}
+<div class="tb-tasks">
+<h1>Categories</h1>
+<p class="tb-muted">A category that no task and no skill uses is deleted; a used category is deactivated instead.
+Inactive categories are not offered when a task is posted, but existing tasks keep them.</p>
+
+<h2>New category</h2>
+{% set create_errors = errors if edit_id is none else {} %}
+<form method="post" action="{{ url_for('tasks.admin_categories') }}" class="tb-form tb-cat-new">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="field">
+    <label class="top" for="new-name">Name *</label>
+    <input type="text" id="new-name" name="name" maxlength="80" required value="{{ form.get('name', '') if edit_id is none }}"
+           class="{{ 'invalid' if create_errors.name }}">
+    {% if create_errors.name %}<p class="err">{{ create_errors.name }}</p>{% endif %}
+  </div>
+  <div class="field">
+    <label class="top" for="new-description">Description</label>
+    <input type="text" id="new-description" name="description" maxlength="1000" value="{{ form.get('description', '') if edit_id is none }}"
+           class="{{ 'invalid' if create_errors.description }}">
+    {% if create_errors.description %}<p class="err">{{ create_errors.description }}</p>{% endif %}
+  </div>
+  <p class="tb-actions"><button>Add category</button></p>
+</form>
+
+<h2>All categories ({{ categories | length }})</h2>
+<table class="tb-cards tb-cat-table">
+  <tr class="head"><th>Name</th><th>Description</th><th class="num">Tasks</th><th class="num">Skills</th><th>Active</th><th>Actions</th></tr>
+  {% for c in categories %}
+  {% set editing = edit_id == c.category_id %}
+  {% set fid = 'edit-' ~ c.category_id %}
+  <tr id="cat-{{ c.category_id }}">
+    <td data-label="Name">
+      <input type="text" form="{{ fid }}" name="name" maxlength="80" required aria-label="Name of {{ c.name }}"
+             value="{{ form.get('name', c.name) if editing else c.name }}" class="{{ 'invalid' if editing and errors.name }}">
+      {% if editing and errors.name %}<p class="err">{{ errors.name }}</p>{% endif %}</td>
+    <td data-label="Description">
+      <input type="text" form="{{ fid }}" name="description" maxlength="1000" aria-label="Description of {{ c.name }}"
+             value="{{ form.get('description', '') if editing else (c.description or '') }}" class="{{ 'invalid' if editing and errors.description }}">
+      {% if editing and errors.description %}<p class="err">{{ errors.description }}</p>{% endif %}</td>
+    <td class="num" data-label="Tasks">{{ c.task_count }}</td>
+    <td class="num" data-label="Skills">{{ c.skill_count }}</td>
+    <td data-label="Active"><label><input type="checkbox" form="{{ fid }}" name="is_active" value="1"
+        {{ 'checked' if (form.get('is_active') == '1' if editing else c.is_active) }}>
+        <span class="st {{ 'st-open' if c.is_active else 'st-cancelled' }}">{{ 'active' if c.is_active else 'inactive' }}</span></label></td>
+    <td data-label="Actions">
+      <div class="tb-actions">
+        <form id="{{ fid }}" method="post" action="{{ url_for('tasks.admin_edit_category', category_id=c.category_id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="secondary">Save</button></form>
+        {% set used = c.task_count or c.skill_count %}
+        {% if not (used and not c.is_active) %}
+        <form method="post" action="{{ url_for('tasks.admin_delete_category', category_id=c.category_id) }}"
+              onsubmit="return confirm('{{ 'This category is used, so it will be deactivated instead of deleted. Continue?' if used else 'Delete this unused category permanently?' }}');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="danger">{{ 'Deactivate' if used else 'Delete' }}</button></form>
+        {% endif %}
+      </div></td>
+  </tr>
+  {% else %}
+  <tr><td colspan="6">No categories yet.</td></tr>
+  {% endfor %}
+</table>
+</div>
+{% endblock %}
