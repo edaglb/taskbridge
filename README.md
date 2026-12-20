@@ -91,10 +91,11 @@ Routes: `app/proposals.py` (blueprint `proposals`); data access: `crud/edagul_cr
 | `/tasks/<id>/proposals` | client (task owner) | Q-05 comparison: rating, completed jobs, price vs. task average; shortlist; **accept** (one transaction) |
 | `/dashboard` | client, freelancer | Q-06: active and past assignments with the other party, latest submission and payment status |
 | `/portfolio` | freelancer | add, edit, delete portfolio items (shown on the public profile) |
-| `/assignments/<id>/dispute`, `/disputes` | client, freelancer, admin | open a dispute; the admin closes it and may refund the held payment |
+| `/assignments/<id>/dispute`, `/disputes` | client, freelancer, admin | open a dispute; the admin queue is paged (newest first, 50 per page) and the admin closes a dispute and may decide the payment in the same transaction: **refund** (assignment and task cancelled, payment refunded) or **release** (latest version approved, assignment and task completed, payment released); audit row in `payment_logs`, both parties notified; if the payment step is not possible nothing is saved |
 
 Checks: `python -m crud.edagul_crud` (CRUD demo, rolled back), `python -m tests.constraint_tests` (integrity constraints,
-rolled back), `psql -d taskbridge -f sql/consistency_checks.sql` (every row must show 0 violations).
+rolled back), `python -m tests.dispute_resolution_tests` (dispute and payment-decision routes, rolled back),
+`psql -d taskbridge -f sql/consistency_checks.sql` (every row must show 0 violations).
 
 ## Submissions and payments (Eray Akdemir – FR-10, FR-11, FR-12, NFR-07, NFR-08)
 
