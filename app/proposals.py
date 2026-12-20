@@ -18,6 +18,8 @@ from .db import get_conn
 
 bp = Blueprint("proposals", __name__)
 
+DISPUTES_PER_PAGE = 50
+
 MAX_PRICE = Decimal("1000000")
 
 
@@ -266,36 +268,61 @@ def open_dispute(assignment_id):
 @bp.route("/disputes")
 @login_required
 def disputes():
-    """Admins see the open queue, everybody else sees the disputes of their own assignments."""
+    """Admins see the queue (newest first, 50 per page), everybody else sees the disputes of their own assignments."""
+    status = request.args.get("status", "open")
+    page = max(request.args.get("page", 1, type=int), 1)
+    has_next = False
     if g.user["role"] == "admin":
-        rows = _read(ec.list_disputes, request.args.get("status", "open"))
+        if status not in ("open", "resolved", "dismissed"):
+            abort(404)
+        rows = _read(ec.list_disputes, status, DISPUTES_PER_PAGE + 1, (page - 1) * DISPUTES_PER_PAGE)
+        has_next, rows = len(rows) > DISPUTES_PER_PAGE, rows[:DISPUTES_PER_PAGE]
     else:
         rows = _read(ec.list_disputes_for_user, g.user["user_id"])
-    return render_template("disputes.html", rows=rows, status=request.args.get("status", "open"))
+    return render_template("disputes.html", rows=rows, status=status, page=page, has_next=has_next)
 
 
 @bp.route("/disputes/<int:dispute_id>/resolve", methods=["POST"])
 @role_required("admin")
 def resolve_dispute(dispute_id):
-    """Close a dispute. With "refund" ticked the same transaction also cancels the active assignment and refunds the
-    held payment (payment_logs row written) – either everything is saved or nothing."""
+    """Close a dispute. The administrator may also decide the money in the SAME transaction: "refund" cancels the active
+    assignment and refunds the held payment (client wins), "release" approves the latest version, completes the
+    assignment and releases the payment (freelancer wins). payment_logs gets an audit row and both parties are
+    notified – either everything is saved or nothing (a failed payment step leaves the dispute open)."""
     status = request.form.get("status")
     note = request.form.get("resolution_note", "").strip()
-    refund = request.form.get("refund") == "1"
+    payment = request.form.get("payment", "")
     if status not in ("resolved", "dismissed") or not 5 <= len(note) <= 2000:
         flash("Choose resolved or dismissed and write a resolution note of at least 5 characters.", "error")
+        return redirect(url_for("proposals.disputes"))
+    if payment not in ("", "refund", "release") or (payment and status != "resolved"):
+        flash("A payment decision (refund or release) is only possible when the dispute is marked as resolved.", "error")
         return redirect(url_for("proposals.disputes"))
     dispute = _read(ec.get_dispute, dispute_id)
     if dispute is None:
         abort(404)
-    refunded = False
-    with transaction() as conn:
-        changed = ec.resolve_dispute(conn, dispute_id, g.user["user_id"], status, note)
-        if changed and refund and status == "resolved":
-            refunded = ec.cancel_assignment_as_admin(conn, dispute["assignment_id"], g.user["user_id"],
+    changed = done = False
+    try:
+        with transaction() as conn:
+            changed = ec.resolve_dispute(conn, dispute_id, g.user["user_id"], status, note)
+            if changed and payment == "refund":
+                done = ec.cancel_assignment_as_admin(conn, dispute["assignment_id"], g.user["user_id"],
                                                      f"Refund after dispute #{dispute_id}")
+            elif changed and payment == "release":
+                done = ec.release_payment_as_admin(conn, dispute["assignment_id"], g.user["user_id"],
+                                                   f"Released after dispute #{dispute_id}") is not None
+            if changed and payment and not done:
+                raise ValueError("payment step not possible")            # rolls the whole transaction back
+    except (ValueError, RuntimeError):
+        flash("Nothing was saved: the payment can only be changed while the assignment is active "
+              "(releasing it also needs a submitted version).", "error")
+        return redirect(url_for("proposals.disputes"))
     if not changed:
         flash("The dispute was not found or is already closed.", "error")
+    elif payment == "refund":
+        flash("Dispute closed. The assignment was cancelled and the payment refunded to the client.")
+    elif payment == "release":
+        flash("Dispute closed. The latest version was approved, the assignment completed and the payment released to the freelancer.")
     else:
-        flash("Dispute closed." + (" The assignment was cancelled and the payment refunded." if refunded else ""))
+        flash("Dispute closed.")
     return redirect(url_for("proposals.disputes"))

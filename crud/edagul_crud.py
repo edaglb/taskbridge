@@ -269,9 +269,23 @@ def cancel_assignment(conn, assignment_id, client_id):                          
     # No DELETE for assignments: they are referenced by submissions, payments and reviews (ON DELETE RESTRICT).
 
 
+def _notify_parties(cur, assignment_id, text):
+    """payment_update notification for the client AND the freelancer of an assignment (FR-14), inside the caller's
+    transaction. One INSERT … SELECT; the task title is appended to the text."""
+    cur.execute(
+        """INSERT INTO notifications (user_id, task_id, type, content)
+           SELECT v.uid, t.task_id, 'payment_update', LEFT(%s || ' – ' || t.title, 255)
+           FROM assignments a
+           JOIN tasks t      ON t.task_id      = a.task_id
+           JOIN proposals pr ON pr.proposal_id = a.proposal_id
+           CROSS JOIN LATERAL (VALUES (t.client_id), (pr.freelancer_id)) AS v(uid)
+           WHERE a.assignment_id = %s""", (text, assignment_id))
+
+
 def cancel_assignment_as_admin(conn, assignment_id, admin_id, note):                                      # U (one transaction)
-    """FR-15 / FR-12: an administrator closes an active assignment while resolving a dispute: assignment and task →
-    cancelled, held payment → refunded with an audit row (NFR-07). Returns True/False like cancel_assignment()."""
+    """FR-15 / FR-12: an administrator closes an active assignment while resolving a dispute in favour of the client:
+    assignment and task → cancelled, held payment → refunded with an audit row (NFR-07), both parties notified.
+    Returns True/False like cancel_assignment()."""
     with _cur(conn) as cur:
         cur.execute(
             """UPDATE assignments a SET status = 'cancelled' FROM tasks t
@@ -288,7 +302,40 @@ def cancel_assignment_as_admin(conn, assignment_id, admin_id, note):            
         if pay:
             cur.execute("INSERT INTO payment_logs (payment_id, old_status, new_status, changed_by, note) "
                         "VALUES (%s, 'held', 'refunded', %s, %s)", (pay["payment_id"], admin_id, note[:255]))
+        _notify_parties(cur, assignment_id, "The dispute was decided in favour of the client: the payment was refunded")
         return True
+
+
+def release_payment_as_admin(conn, assignment_id, admin_id, note):                                        # U (one transaction)
+    """FR-15 / FR-12: an administrator decides a dispute in favour of the freelancer. In the caller's transaction:
+    the latest version is approved, assignment and task → completed, the held payment → released with an audit row
+    (NFR-07) and both parties are notified. The approved version and the assignment get the same time stamp, so the
+    consistency rule "a completed assignment has exactly one approved version" holds (sql/eray_consistency_checks.sql).
+    Returns the payment_id, or None if the user is not an active admin, the assignment is not active or it has no
+    submitted version (nothing is changed then). Raises RuntimeError if an active assignment has no held payment."""
+    with _cur(conn) as cur:
+        cur.execute(
+            """UPDATE submissions s SET status = 'approved', reviewed_at = NOW()
+               WHERE s.submission_id = (SELECT s2.submission_id FROM submissions s2
+                                        WHERE s2.assignment_id = %(a)s ORDER BY s2.version_no DESC LIMIT 1)
+                 AND EXISTS (SELECT 1 FROM assignments WHERE assignment_id = %(a)s AND status = 'active')
+                 AND EXISTS (SELECT 1 FROM users WHERE user_id = %(u)s AND role = 'admin' AND account_status = 'active')
+               RETURNING s.submission_id""", {"a": assignment_id, "u": admin_id})
+        if cur.fetchone() is None:
+            return None
+        cur.execute("UPDATE assignments SET status = 'completed', completed_at = NOW() "
+                    "WHERE assignment_id = %s RETURNING task_id", (assignment_id,))
+        task_id = cur.fetchone()["task_id"]
+        cur.execute("UPDATE tasks SET status = 'completed', updated_at = NOW() WHERE task_id = %s", (task_id,))
+        cur.execute("UPDATE payments SET status = 'released', updated_at = NOW() "
+                    "WHERE assignment_id = %s AND status = 'held' RETURNING payment_id", (assignment_id,))
+        pay = cur.fetchone()
+        if pay is None:
+            raise RuntimeError(f"assignment {assignment_id} has no held payment to release")
+        cur.execute("INSERT INTO payment_logs (payment_id, old_status, new_status, changed_by, note) "
+                    "VALUES (%s, 'held', 'released', %s, %s)", (pay["payment_id"], admin_id, note[:255]))
+        _notify_parties(cur, assignment_id, "The dispute was decided in favour of the freelancer: the payment was released")
+        return pay["payment_id"]
 
 
 def get_dispute(conn, dispute_id):                                                                        # R
@@ -311,15 +358,16 @@ def open_dispute(conn, assignment_id, user_id, reason):                         
         return row["dispute_id"] if row else None
 
 
-def list_disputes(conn, status="open", limit=50):                                                         # R (admin view)
+def list_disputes(conn, status="open", limit=50, offset=0):                                               # R (admin view)
+    """One page of the dispute queue, newest first, so that a dispute that was just opened is on the first page."""
     with _cur(conn) as cur:
         cur.execute(
-            """SELECT d.dispute_id, d.status, d.reason, d.opened_at, t.title AS task, p.display_name AS opened_by
+            """SELECT d.dispute_id, d.status, d.reason, d.resolution_note, d.opened_at, t.title AS task, p.display_name AS opened_by
                FROM disputes d
                JOIN assignments a ON a.assignment_id = d.assignment_id
                JOIN tasks t       ON t.task_id       = a.task_id
                JOIN profiles p    ON p.user_id       = d.opened_by
-               WHERE d.status = %s ORDER BY d.opened_at LIMIT %s""", (status, limit))
+               WHERE d.status = %s ORDER BY d.opened_at DESC, d.dispute_id DESC LIMIT %s OFFSET %s""", (status, limit, offset))
         return cur.fetchall()
 
 

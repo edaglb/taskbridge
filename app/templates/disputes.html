@@ -24,7 +24,11 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <select name="status"><option value="resolved">Resolved</option><option value="dismissed">Dismissed</option></select>
         <input name="resolution_note" placeholder="Resolution note" required style="flex:1;min-width:140px">
-        <label class="tb-muted" style="flex-basis:100%"><input type="checkbox" name="refund" value="1"> refund payment and cancel the assignment</label>
+        <select name="payment" title="Payment decision (only with Resolved)" style="flex-basis:100%">
+          <option value="">Payment: no change</option>
+          <option value="refund">Payment: refund the client, cancel the assignment</option>
+          <option value="release">Payment: release to the freelancer, complete the assignment</option>
+        </select>
         <button>Close</button>
       </form>
       {% endif %}
@@ -32,6 +36,10 @@
   </tr>
   {% else %}<tr><td colspan="7">No disputes.</td></tr>{% endfor %}
 </table>
-{% if g.user.role == 'admin' and rows | length >= 50 %}<p class="tb-muted">Showing the oldest 50 disputes of this status.</p>{% endif %}
+{% if g.user.role == 'admin' and (page > 1 or has_next) %}
+<p>{% if page > 1 %}<a href="{{ url_for('proposals.disputes', status=status, page=page - 1) }}">← Newer</a>{% endif %}
+   Page {{ page }} (newest first)
+   {% if has_next %}<a href="{{ url_for('proposals.disputes', status=status, page=page + 1) }}">Older →</a>{% endif %}</p>
+{% endif %}
 </div>
 {% endblock %}
