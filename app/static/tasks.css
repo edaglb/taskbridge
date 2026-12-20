@@ -66,3 +66,6 @@
   .tb-tasks table:not(.tb-cards) { font-size: .85em; }
   .tb-tasks table:not(.tb-cards) th, .tb-tasks table:not(.tb-cards) td { padding: 4px; }
 }
+
+/* long words may break only when they do not fit in the cell (no mid-word breaks in narrow columns) */
+.tb-tasks td, .tb-tasks th { overflow-wrap: break-word; }
