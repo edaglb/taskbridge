@@ -52,6 +52,7 @@ def review_queue():
 
 
 @bp.post("/admin/reviews/<int:review_id>/hide")
+@bp.post("/admin/reviews/<int:review_id>/remove", endpoint="remove_review")
 @role_required("admin")
 def hide_review(review_id):
     page, assignment_id = _review_filter()

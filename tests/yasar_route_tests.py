@@ -59,16 +59,23 @@ class YasarRoutes(unittest.TestCase):
         login(self.c, self.client_id)
         for path in ("/admin/skills", "/admin/reviews", "/admin/reports"):
             self.assertEqual(self.c.get(path).status_code, 403)
-        for path in ("/admin/skills/1/edit", "/admin/skills/1/delete", "/admin/reviews/1/hide"):
+        review_paths = ("/admin/reviews/1/remove", "/admin/reviews/1/hide")
+        for path in ("/admin/skills/1/edit", "/admin/skills/1/delete", *review_paths):
             self.assertEqual(post(self.c, path).status_code, 403)
         login(self.c, self.admin_id)
         self.assertEqual(self.c.get(self.thread).status_code, 403)
         self.assertEqual(post(self.c, self.thread, {"body": "unauthorized"}).status_code, 403)
         self.assertEqual(self.c.post("/admin/skills/1/delete").status_code, 400)
-        self.assertEqual(self.c.get("/admin/reviews/1/hide").status_code, 405)
+        for path in review_paths:
+            self.assertEqual(self.c.get(path).status_code, 405)
+            self.assertEqual(self.c.post(path).status_code, 400)
         self.assertEqual(self.c.get("/admin/reviews?assignment_id=abc").status_code, 400)
         self.assertEqual(self.c.get("/admin/reviews?page=no").status_code, 400)
         self.assertIn(b"Previous", self.c.get("/admin/reviews?page=2").data)
+        # Forms opened before the route change can still post to /hide.
+        rid = self.value("SELECT min(review_id) FROM reviews WHERE NOT is_removed")
+        self.assertIn(b"Review hidden", post(self.c, f"/admin/reviews/{rid}/hide").data)
+        self.assertTrue(self.value("SELECT is_removed FROM reviews WHERE review_id=%s", rid))
 
     def test_skill_lifecycle_and_validation(self):
         login(self.c, self.admin_id)
@@ -157,11 +164,16 @@ class YasarRoutes(unittest.TestCase):
         rid = self.value("SELECT review_id FROM reviews WHERE comment=%s AND reviewee_id=%s",
                          data["comment"], self.freelancer)
         self.assertIn(rid, [r["review_id"] for r in list_reviews(self.db, self.freelancer)])
-        url = f"/admin/reviews/{rid}/hide?assignment_id={self.aid}"
+        url = f"/admin/reviews/{rid}/remove?assignment_id={self.aid}"
         self.assertEqual(post(self.c, url).status_code, 403)
         login(self.c, self.admin_id)
-        self.assertIn(data["comment"].encode(), self.c.get(f"/admin/reviews?assignment_id={self.aid}").data)
-        self.assertIn(b"Review hidden", post(self.c, url).data)
+        queue = self.c.get(f"/admin/reviews?assignment_id={self.aid}").data
+        self.assertIn(data["comment"].encode(), queue)
+        self.assertIn(f'action="/admin/reviews/{rid}/remove?'.encode(), queue)
+        result = post(self.c, url)
+        self.assertIn(b"Review hidden", result.data)
+        self.assertEqual(result.history[0].status_code, 303)
+        self.assertEqual(result.request.args["assignment_id"], str(self.aid))
         self.assertTrue(self.value("SELECT is_removed FROM reviews WHERE review_id=%s", rid))
         self.assertNotIn(rid, [r["review_id"] for r in list_reviews(self.db, self.freelancer)])
         self.assertEqual(post(self.c, url).status_code, 404)

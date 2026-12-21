@@ -144,7 +144,7 @@ Use separate browser sessions for the three roles.
 | Review on the same page (`POST /assignments/<id>/review`) | A participant after completion | Rate the other party from 1 to 5, once per side. |
 | Notifications (`/notifications/view`, JSON at `/notifications`) | Signed-in recipient | Read or delete your notifications. Message and notification read states are independent. |
 | Skills (`/admin/skills`) | Administrator | Create, edit, deactivate and reactivate. Delete removes an unused skill. When a task or profile uses it, the links stay and the skill becomes inactive. |
-| Reviews (`/admin/reviews`) | Administrator | Filter by assignment and hide a review. Its row stays to enforce one review per participant. |
+| Reviews (`/admin/reviews`) | Administrator | Filter by assignment and hide a review with `POST /admin/reviews/<id>/remove`. The original `POST /admin/reviews/<id>/hide` still works. Both keep the row to enforce one review per participant. |
 | Reports (`/admin/reports`) | Administrator | Q-09 aggregates visible ratings separately from payments. Q-10 lists each flagged user once with the reasons. |
 
 All changes use token-protected POST forms. The server takes the actor from the session and
