@@ -1,24 +1,35 @@
 {% extends "base.html" %}
 {% block title %}Notifications · TaskBridge{% endblock %}
-
 {% block content %}
-<h1>Notifications</h1>
-<ul>
-  {% for notification in notifications %}
-    <li>
-      {{ notification.content }}
-      {% if notification.is_read %}
-        <span>Read</span>
-      {% else %}
-        <form method="post"
-              action="{{ url_for('notifications.notification_read', notification_id=notification.notification_id) }}">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button type="submit">Mark as read</button>
-        </form>
-      {% endif %}
-    </li>
-  {% else %}
-    <li>No notifications yet.</li>
-  {% endfor %}
-</ul>
+<div class="tb-tasks">
+  <h1>Notifications</h1>
+  <table class="tb-cards">
+    <thead><tr class="head"><th>Received</th><th>Task</th><th>Notification</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody>
+    {% for n in notifications %}
+      <tr>
+        <td data-label="Received">{{ n.created_at.strftime("%d %b %Y, %H:%M") }}</td>
+        <td data-label="Task">{{ '#' ~ n.task_id if n.task_id else '—' }}</td>
+        <td data-label="Notification">{{ n.content }}</td>
+        <td data-label="Status"><span class="st {{ 'st-completed' if n.is_read else 'st-in_progress' }}">{{ 'Read' if n.is_read else 'Unread' }}</span></td>
+        <td><div class="tb-actions">
+          {% if not n.is_read %}
+            <form method="post" action="{{ url_for('notifications.notification_read', notification_id=n.notification_id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="secondary">Mark as read</button>
+            </form>
+          {% endif %}
+          <form method="post" action="{{ url_for('notifications.delete', notification_id=n.notification_id) }}"
+                onsubmit="return confirm('Delete this notification?');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="link">Delete</button>
+          </form>
+        </div></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="5">No notifications yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
 {% endblock %}

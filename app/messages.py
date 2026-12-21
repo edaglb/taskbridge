@@ -8,14 +8,15 @@ from flask import (
     redirect,
     render_template,
     request,
-   
     url_for,
 )
 from psycopg2.extras import RealDictCursor
 
-from crud.yasar_crud import create_review, list_messages, send_message
+from crud.yasar_crud import (
+    create_review, delete_message, list_messages, mark_message_read, send_message,
+)
 
-from .auth import login_required
+from .auth import login_required, transaction
 from .db import get_conn
 
 bp = Blueprint("messages", __name__)
@@ -29,7 +30,7 @@ def thread(assignment_id):
     try:
         if request.method == "POST":
             body = request.form.get("body", "").strip()
-            with closing(get_conn()) as conn, conn:
+            with transaction() as conn:
                 send_message(conn, assignment_id, user_id, body)
 
             return redirect(
@@ -83,7 +84,7 @@ def submit_review(assignment_id):
     comment = request.form.get("comment", "").strip() or None
 
     try:
-        with closing(get_conn()) as conn, conn:
+        with transaction() as conn:
             review_id = create_review(
                 conn, assignment_id, g.user["user_id"], rating, comment
             )
@@ -101,3 +102,22 @@ def submit_review(assignment_id):
         url_for("messages.thread", assignment_id=assignment_id),
         code=303,
     )
+
+
+@bp.post("/assignments/<int:assignment_id>/messages/<int:message_id>/read")
+@login_required
+def read(assignment_id, message_id):
+    with transaction() as conn:
+        if not mark_message_read(conn, message_id, g.user["user_id"], assignment_id):
+            abort(404)
+    return redirect(url_for("messages.thread", assignment_id=assignment_id), code=303)
+
+
+@bp.post("/assignments/<int:assignment_id>/messages/<int:message_id>/delete")
+@login_required
+def delete(assignment_id, message_id):
+    with transaction() as conn:
+        if not delete_message(conn, message_id, g.user["user_id"], assignment_id):
+            abort(404)
+    flash("Message deleted.", "success")
+    return redirect(url_for("messages.thread", assignment_id=assignment_id), code=303)
