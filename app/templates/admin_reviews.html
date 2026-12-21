@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Review moderation · TaskBridge{% endblock %}
+{% block content %}
+<div class="tb-tasks">
+  <h1>Review moderation</h1>
+  <p class="tb-muted">Hidden reviews stay on record, but are excluded from public ratings and reports.</p>
+  <form method="get" class="tb-filters">
+    <label>Assignment ID
+      <input name="assignment_id" type="number" min="1" value="{{ assignment_id or '' }}" placeholder="All assignments">
+    </label>
+    <div class="tb-filter-buttons">
+      <button>Filter</button>
+      <a href="{{ url_for('reports.review_queue') }}">Clear</a>
+    </div>
+  </form>
+  <table class="tb-cards">
+    <thead><tr class="head"><th>Assignment</th><th>Reviewer</th><th>Reviewee</th><th>Rating</th><th>Comment</th><th>Visibility</th></tr></thead>
+    <tbody>
+    {% for row in reviews %}
+      <tr>
+        <td data-label="Assignment">#{{ row.assignment_id }}</td>
+        <td data-label="Reviewer">{{ row.reviewer }}</td>
+        <td data-label="Reviewee">{{ row.reviewee }}</td>
+        <td data-label="Rating">{{ row.rating }}/5</td>
+        <td data-label="Comment">{{ row.comment or '—' }}</td>
+        <td data-label="Visibility">
+          {% if row.is_removed %}<span class="st st-cancelled">Hidden</span>
+          {% else %}
+            <form method="post" action="{{ url_for('reports.remove_review', review_id=row.review_id, page=page, assignment_id=assignment_id) }}"
+                  onsubmit="return confirm('Hide this review from public ratings?');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="link">Hide review</button>
+            </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6">No reviews found.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <div class="tb-pager">
+    {% if page > 1 %}<a href="{{ url_for('reports.review_queue', page=page-1, assignment_id=assignment_id) }}">Previous</a>{% endif %}
+    <span>Page {{ page }}</span>
+    {% if has_next %}<a href="{{ url_for('reports.review_queue', page=page+1, assignment_id=assignment_id) }}">Next</a>{% endif %}
+  </div>
+</div>
+{% endblock %}

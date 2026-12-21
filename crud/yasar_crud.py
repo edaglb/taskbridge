@@ -55,7 +55,9 @@ def create_skill(conn, admin_id, name, category_id=None):
 def list_skills(conn, include_inactive=False):
     with _cur(conn) as cur:
         cur.execute(
-            """SELECT s.skill_id, s.name, c.name AS category, s.is_active
+            """SELECT s.skill_id, s.name, c.name AS category, s.category_id, s.is_active,
+                      (EXISTS (SELECT 1 FROM task_skills ts WHERE ts.skill_id = s.skill_id)
+                       OR EXISTS (SELECT 1 FROM freelancer_skills fs WHERE fs.skill_id = s.skill_id)) AS in_use
                FROM skills s LEFT JOIN categories c ON c.category_id = s.category_id
                WHERE s.is_active OR %s ORDER BY s.name""", (include_inactive,))
         return cur.fetchall()
@@ -164,7 +166,7 @@ def list_messages(conn, assignment_id, user_id):
         return cur.fetchall()
 
 
-def mark_message_read(conn, message_id, reader_id):
+def mark_message_read(conn, message_id, reader_id, assignment_id=None):
     """Only the other party can mark a received message as read."""
     with conn.cursor() as cur:
         cur.execute(
@@ -173,15 +175,18 @@ def mark_message_read(conn, message_id, reader_id):
                JOIN tasks t ON t.task_id = a.task_id
                JOIN proposals p ON p.proposal_id = a.proposal_id
                WHERE m.assignment_id = a.assignment_id AND m.message_id = %s
+                 AND m.assignment_id = COALESCE(%s, m.assignment_id)
                  AND %s IN (t.client_id, p.freelancer_id)
-                 AND m.sender_id <> %s AND NOT m.is_read""", (message_id, reader_id, reader_id))
+                 AND m.sender_id <> %s AND NOT m.is_read""",
+            (message_id, assignment_id, reader_id, reader_id))
         return cur.rowcount
 
 
-def delete_message(conn, message_id, sender_id):
+def delete_message(conn, message_id, sender_id, assignment_id=None):
     with conn.cursor() as cur:
-        cur.execute("DELETE FROM messages WHERE message_id = %s AND sender_id = %s",
-                    (message_id, sender_id))
+        cur.execute("""DELETE FROM messages WHERE message_id = %s AND sender_id = %s
+                         AND assignment_id = COALESCE(%s, assignment_id)""",
+                    (message_id, sender_id, assignment_id))
         return cur.rowcount
 
 
@@ -219,6 +224,21 @@ def delete_notification(conn, notification_id, user_id):
         cur.execute("DELETE FROM notifications WHERE notification_id = %s AND user_id = %s",
                     (notification_id, user_id))
         return cur.rowcount
+
+
+def moderation_reviews(conn, assignment_id, limit, offset):
+    """Show both sides and keep hidden reviews identifiable to administrators."""
+    with _cur(conn) as cur:
+        cur.execute(
+            """SELECT r.review_id, r.assignment_id, r.rating, r.comment, r.is_removed,
+                      author.display_name AS reviewer, recipient.display_name AS reviewee
+               FROM reviews r
+               JOIN profiles author ON author.user_id = r.reviewer_id
+               JOIN profiles recipient ON recipient.user_id = r.reviewee_id
+               WHERE r.assignment_id = COALESCE(%s, r.assignment_id)
+               ORDER BY r.created_at DESC, r.review_id DESC
+               LIMIT %s OFFSET %s""", (assignment_id, limit, offset))
+        return cur.fetchall()
 
 
 def demo():

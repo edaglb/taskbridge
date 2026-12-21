@@ -1,45 +1,62 @@
 {% extends "base.html" %}
 {% block title %}Messages · TaskBridge{% endblock %}
-
 {% block content %}
-<h1>Messages for assignment #{{ assignment_id }}</h1>
-
-<ul>
-  {% for message in messages %}
-    <li>
-      <strong>{{ "You" if message.sender_id == g.user.user_id else "Other party" }}</strong>
-      <time>{{ message.sent_at.strftime("%d %b %Y, %H:%M") }}</time>
-      <p>{{ message.body }}</p>
-    </li>
-  {% else %}
-    <li>No messages yet.</li>
-  {% endfor %}
-</ul>
-
-<form method="post">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <label for="body">Message</label><br>
-  <textarea id="body" name="body" rows="3" required></textarea><br>
-  <button type="submit">Send</button>
-</form>
-{% if assignment_completed %}
-  <h2>Review</h2>
-  {% if review_submitted %}
-    <p>You already reviewed this assignment.</p>
-  {% else %}
-    <form method="post"
-          action="{{ url_for('messages.submit_review', assignment_id=assignment_id) }}">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-
-      <label for="rating">Rating (1–5)</label>
-      <input id="rating" name="rating" type="number" min="1" max="5" required>
-      <br>
-
-      <label for="comment">Comment (optional)</label><br>
-      <textarea id="comment" name="comment" rows="3"></textarea><br>
-
-      <button type="submit">Submit review</button>
-    </form>
+<div class="tb-tasks">
+  <h1>Messages for assignment #{{ assignment_id }}</h1>
+  <table class="tb-cards">
+    <thead><tr class="head"><th>From</th><th>Sent</th><th>Message</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody>
+    {% for message in messages %}
+      {% set mine = message.sender_id == g.user.user_id %}
+      <tr>
+        <td data-label="From">{{ 'You' if mine else 'Other party' }}</td>
+        <td data-label="Sent">{{ message.sent_at.strftime("%d %b %Y, %H:%M") }}</td>
+        <td data-label="Message">{{ message.body }}</td>
+        <td data-label="Status"><span class="st {{ 'st-completed' if message.is_read else 'st-in_progress' }}">{{ 'Read' if message.is_read else 'Unread' }}</span></td>
+        <td>
+          {% if mine %}
+            <form method="post" action="{{ url_for('messages.delete', assignment_id=assignment_id, message_id=message.message_id) }}"
+                  onsubmit="return confirm('Delete this message for both participants?');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="link">Delete</button>
+            </form>
+          {% elif not message.is_read %}
+            <form method="post" action="{{ url_for('messages.read', assignment_id=assignment_id, message_id=message.message_id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="secondary">Mark as read</button>
+            </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="5">No messages yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <form method="post" class="tb-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field">
+      <label class="top" for="body">Message</label>
+      <textarea id="body" name="body" rows="2" required></textarea>
+    </div>
+    <div class="tb-actions"><button>Send</button></div>
+  </form>
+  {% if assignment_completed %}
+    <h2>Review</h2>
+    {% if review_submitted %}
+      <p>You already reviewed this assignment.</p>
+    {% else %}
+      <form method="post" class="tb-form" action="{{ url_for('messages.submit_review', assignment_id=assignment_id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="top" for="rating">Rating (1–5)</label>
+        <input id="rating" name="rating" type="number" min="1" max="5" required>
+        <div class="field">
+          <label class="top" for="comment">Comment (optional)</label>
+          <textarea id="comment" name="comment" rows="2"></textarea>
+        </div>
+        <div class="tb-actions"><button>Submit review</button></div>
+      </form>
+    {% endif %}
   {% endif %}
-{% endif %}
+</div>
 {% endblock %}

@@ -6,6 +6,7 @@
   <title>{% block title %}TaskBridge{% endblock %}</title>
   <style>
     body{font-family:system-ui,sans-serif;max-width:960px;margin:0 auto;padding:16px;color:#1f2933}
+    nav{display:flow-root}
     nav a{margin-right:16px;text-decoration:none;color:#1f5fa8;font-weight:600}
     table{border-collapse:collapse;width:100%} th,td{border-bottom:1px solid #d9dee3;padding:6px 8px;text-align:left}
     th{background:#eef3f9} form.filters{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
@@ -17,7 +18,31 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='tasks.css') }}">
 </head>
 <body>
-  <nav><a href="{{ url_for('main.index') }}">TaskBridge</a><a href="{{ url_for('main.tasks') }}">Tasks</a>{% if g.user and g.user.role == 'client' %}<a href="{{ url_for('tasks.create') }}">Post a task</a><a href="{{ url_for('tasks.my_tasks') }}">My tasks</a>{% endif %}{% if g.user and g.user.role == 'freelancer' %}<a href="{{ url_for('proposals.my_proposals') }}">My proposals</a><a href="{{ url_for('proposals.portfolio') }}">Portfolio</a>{% endif %}{% if g.user %}<a href="{{ url_for('proposals.dashboard') }}">Dashboard</a><a href="{{ url_for('proposals.disputes') }}">Disputes</a>{% endif %}<a href="{{ url_for('profiles.search') }}">Freelancers</a>{% if g.user and g.user.role == 'admin' %}<a href="{{ url_for('profiles.admin_users') }}">Users</a><a href="{{ url_for('skills.catalog') }}">Skills</a><a href="{{ url_for('tasks.admin_categories') }}">Categories</a><a href="{{ url_for('reports.admin_reports') }}">Reports</a>{% endif %}<a href="{{ url_for('main.db_check') }}">DB check</a>
+  <nav>
+    <a href="{{ url_for('main.index') }}">TaskBridge</a>
+    <a href="{{ url_for('main.tasks') }}">Tasks</a>
+    {% if g.user and g.user.role == 'client' %}
+      <a href="{{ url_for('tasks.create') }}">Post a task</a>
+      <a href="{{ url_for('tasks.my_tasks') }}">My tasks</a>
+    {% endif %}
+    {% if g.user and g.user.role == 'freelancer' %}
+      <a href="{{ url_for('proposals.my_proposals') }}">My proposals</a>
+      <a href="{{ url_for('proposals.portfolio') }}">Portfolio</a>
+    {% endif %}
+    {% if g.user %}
+      <a href="{{ url_for('proposals.dashboard') }}">Dashboard</a>
+      <a href="{{ url_for('proposals.disputes') }}">Disputes</a>
+      <a href="{{ url_for('notifications.notification_page') }}">Notifications</a>
+    {% endif %}
+    <a href="{{ url_for('profiles.search') }}">Freelancers</a>
+    {% if g.user and g.user.role == 'admin' %}
+      <a href="{{ url_for('profiles.admin_users') }}">Users</a>
+      <a href="{{ url_for('skills.catalog') }}">Skills</a>
+      <a href="{{ url_for('tasks.admin_categories') }}">Categories</a>
+      <a href="{{ url_for('reports.review_queue') }}">Reviews</a>
+      <a href="{{ url_for('reports.admin_reports') }}">Reports</a>
+    {% endif %}
+    <a href="{{ url_for('main.db_check') }}">DB check</a>
     <span style="float:right">
     {% if g.user %}
       <a href="{{ url_for('submissions.payments') }}">Payments</a>

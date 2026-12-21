@@ -131,3 +131,23 @@ psql -d taskbridge -a -f tests/eray_constraint_tests.sql   # integrity-constrain
 psql -d taskbridge -f sql/eray_consistency_checks.sql      # business rules over several rows/tables: every row must show 0
 ```
 
+## Reviews, messages, notifications and administration (Yaşar Yiğit Gelir, FR-13–FR-15)
+
+Run `python -m tests.yasar_route_tests` on a seeded development database. The seven tests
+roll back their changes (sequences may advance). The output identifies an active client,
+freelancer and completed assignment that can still receive a client review, plus an admin.
+Use separate browser sessions for the three roles.
+
+| Page | Who can use it | What to try |
+|---|---|---|
+| Dashboard → Messages (`/assignments/<id>/messages`) | The two participants | Send a message, mark an incoming message as read, delete your own message. |
+| Review on the same page (`POST /assignments/<id>/review`) | A participant after completion | Rate the other party from 1 to 5, once per side. |
+| Notifications (`/notifications/view`, JSON at `/notifications`) | Signed-in recipient | Read or delete your notifications. Message and notification read states are independent. |
+| Skills (`/admin/skills`) | Administrator | Create, edit, deactivate and reactivate. Delete removes an unused skill. When a task or profile uses it, the links stay and the skill becomes inactive. |
+| Reviews (`/admin/reviews`) | Administrator | Filter by assignment and hide a review with `POST /admin/reviews/<id>/remove`. The original `POST /admin/reviews/<id>/hide` still works. Both keep the row to enforce one review per participant. |
+| Reports (`/admin/reports`) | Administrator | Q-09 aggregates visible ratings separately from payments. Q-10 lists each flagged user once with the reasons. |
+
+All changes use token-protected POST forms. The server takes the actor from the session and
+checks the assignment ID, ownership or administrative role. A message or review and its
+notification commit together. See `crud/yasar_crud.py`, the `messages`, `notifications`,
+`skills` and `reports` blueprints, and `sql/queries/yasar_q09_q10.sql`.
